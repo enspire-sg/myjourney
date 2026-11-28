@@ -163,6 +163,10 @@
   #approvalsCard .apStatus { min-height:36px; line-height:18px; margin-top:4px; font-size:13px; font-weight:700; color:var(--ok); overflow-wrap:anywhere; }
   #approvalsCard .apStatus.error { color:var(--danger); }
   #approvalsCard .apStatus.saving { color:var(--muted); font-weight:600; }
+  /* Cancel request (28 Nov 2026): requester takes back their own Pending request; the status slot stays reserved so nothing jumps. */
+  #approvalsCard .apWait { font-size:13px; color:var(--muted); margin-top:2px; }
+  #approvalsCard .apCancel { min-height:44px; margin-top:6px; padding:0 16px; }
+  #approvalsCard .apRow.cancelled .apText { color:var(--muted); }
   .writeStatus .retryBtn { flex:none; margin-left:10px; min-height:34px; padding:4px 14px; border-radius:8px; border:1px solid currentColor; background:transparent; color:inherit; font-weight:800; font-size:13px; cursor:pointer; }
   /* IC pickers while a save is in flight: dimmed, so 'Saving\2026' is visible on the row itself */
   .weekGridICSelect:disabled, .slot select:disabled, #alloc select:disabled, .attendanceICControls select:disabled { opacity:.5; }
@@ -974,7 +978,7 @@
 
 <script>
   const API_URL = 'https://script.google.com/macros/s/AKfycbyPzSp6MnZawHioc_qWsbGfEAvxT61jYtLV-dHsbfysj_rDVhw0mL7WtvsxxNW7L71k/exec?api=1';
-  const SHELL_VERSION = '2026-11-28.1';
+  const SHELL_VERSION = '2026-11-28.2';
   const CACHE_VERSION = 'booth-booking-v1';
   const CACHE_KEY = 'booth.cache.booking.v1';
   var SSO_HANDOFF = '', EXPECTED_PERSON_ID = '', EXPECTED_CACHE_IDENTITY = '';
@@ -3634,17 +3638,54 @@
   }
   function renderApprovals_(d) {
     var card = $('approvalsCard'), host = $('approvalsList');
-    var rows = ((d && d.requests) || []).filter(function (r) { return r.status === 'Pending'; });
+    var recent = Date.now() - 10 * 60 * 1000;
+    var rows = ((d && d.requests) || []).filter(function (r) {
+      if (r.status === 'Pending') return true;
+      return !d.canDecide && r.status === 'Cancelled' && Date.parse(r.decidedAt || '') > recent;   // a just-cancelled row stays visible for a few minutes
+    });
+    var pendingN = rows.filter(function (r) { return r.status === 'Pending'; }).length;
     host.innerHTML = '';
     if (!rows.length) { card.style.display = 'none'; approvalSetCount_(0); return; }
     card.style.display = '';
-    approvalSetCount_(rows.length);
+    approvalSetCount_(pendingN);
     $('approvalsSub').textContent = d.canDecide ? 'Approve to apply the change. Reject leaves things as they are.'
       : 'Waiting for Ryan Goh. Nothing has changed yet.';
     rows.forEach(function (r) {
       var row = document.createElement('div'); row.className = 'apRow'; row.setAttribute('data-request', r.id);
       var text = document.createElement('div'); text.className = 'apText'; text.textContent = approvalWords_(r);
       row.appendChild(text);
+      if (r.status === 'Cancelled') {
+        row.className = 'apRow cancelled';
+        var gone = document.createElement('div'); gone.className = 'apWait';
+        gone.textContent = 'Cancelled by ' + String(r.requestedBy || 'the requester').split(' ')[0] + ' \u2713 Ryan can no longer approve it.';
+        row.appendChild(gone);
+        host.appendChild(row); return;
+      }
+      if (!d.canDecide && r.requestedBy && d.me && r.requestedBy === d.me) {
+        var wait = document.createElement('div'); wait.className = 'apWait'; wait.textContent = 'Waiting for Ryan Goh.';
+        var cb = document.createElement('button'); cb.type = 'button'; cb.className = 'ghost apCancel'; cb.textContent = 'Cancel request';
+        var cst = document.createElement('div'); cst.className = 'apStatus'; cst.setAttribute('role', 'status'); cst.setAttribute('aria-live', 'polite');
+        cb.onclick = function () {
+          cb.disabled = true;
+          cst.className = 'apStatus saving'; cst.textContent = 'Saving\u2026';
+          function cfail(why) {
+            cb.disabled = false;
+            cst.className = 'apStatus error'; cst.textContent = 'Not saved: ' + why + '. Tap Cancel request to retry.';
+            setWriteStatus_('error', 'Cancelled', null, why);
+          }
+          run('cancelAllocationRequest', [token, r.id], function (res) {
+            if (res && res.ok === false) { cfail(res.message || res.reason || 'not allowed'); return; }
+            row.className = 'apRow cancelled'; cb.style.display = 'none'; wait.textContent = 'Cancelled by ' + String(r.requestedBy).split(' ')[0] + ' \u2713 Ryan can no longer approve it.';
+            cst.className = 'apStatus'; cst.textContent = 'Saved \u2713 Cancelled. The schedule is unchanged.';
+            setWriteStatus_('saved', 'Cancelled');
+            approvalSetCount_(Math.max(0, approvalsPending_ - 1));
+            approvalsHoldUntil_ = Date.now() + 4000;
+            loadAllocation();
+            setTimeout(function () { loadApprovals_(); }, 4200);
+          }, function (e) { cfail((e && e.message) ? String(e.message).replace(/^\s*Error:\s*/, '') : 'could not reach the server'); });
+        };
+        row.appendChild(wait); row.appendChild(cb); row.appendChild(cst);
+      }
       if (d.canDecide) {
         var btns = document.createElement('div'); btns.className = 'apBtns';
         var yes = document.createElement('button'); yes.className = 'yes apApprove'; yes.textContent = 'Approve';
