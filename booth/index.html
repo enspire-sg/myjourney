@@ -495,6 +495,14 @@
   #allocShow { flex:0 0 auto; width:min(230px,52vw); min-height:44px; padding:8px 11px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   #allocWeekStatus { flex:1 1 auto; min-width:0; font-size:13px; line-height:1.25; color:var(--muted); max-height:2.5em; overflow:hidden; }
   #allocWeekStatus.wgErr { color:#b3261e; font-weight:700; }
+  /* Allocation done (29 Nov 2026): reserved row, so the buttons and the status never move the page. */
+  .allocDoneRow { display:flex; align-items:center; gap:10px; height:56px; margin:2px 0 6px; overflow:hidden; }
+  .allocDoneBtn { flex:0 0 auto; min-height:44px; padding:8px 16px; background:#f7c948; color:#1a1a1a; font-weight:800; border:0; border-radius:10px; white-space:nowrap; }
+  .allocDoneBtn:disabled { opacity:.6; }
+  .allocReopenBtn { flex:0 0 auto; min-height:44px; padding:8px 14px; white-space:nowrap; }
+  #allocDoneStatus { flex:1 1 auto; min-width:0; font-size:13px; line-height:1.25; color:var(--muted); max-height:2.5em; overflow:hidden; }
+  #allocDoneStatus.ok { color:var(--ok); font-weight:700; }
+  #allocDoneStatus.wgErr { color:#b3261e; font-weight:700; }
   .weekGridBooth { margin-top:18px; }
   .weekGridBooth > h3 { margin:0; padding:9px 12px; font-size:18px; font-weight:800;
                         color:#e6ebf5; background:#1a2440; border:1px solid #2c3a5e;
@@ -918,6 +926,7 @@
       <div class="slot"><span class="lbl">Week</span><select id="wkPick"></select>
         <span class="tag" id="wkTag"></span></div>
       <div class="allocWeekConfirm"><button id="allocShow" class="ghost" type="button" style="visibility:hidden" disabled></button><span id="allocWeekStatus" role="status" aria-live="polite"></span></div>
+      <div class="allocDoneRow" id="allocDoneRow"><button id="allocDoneBtn" class="allocDoneBtn" type="button" style="visibility:hidden" disabled>Allocation done \u2713</button><button id="allocReopenBtn" class="ghost allocReopenBtn" type="button" style="display:none" disabled>Reopen</button><span id="allocDoneStatus" role="status" aria-live="polite"></span></div>
       <p class="sub">Shows gaps first. Assign ICs and unallocated people.</p>
       <p></p><button class="ghost" id="autoBtn">Auto-assign (re-shuffles the week)</button>
       <button class="ghost" id="allToggle">Show everyone</button>
@@ -978,7 +987,7 @@
 
 <script>
   const API_URL = 'https://script.google.com/macros/s/AKfycbyPzSp6MnZawHioc_qWsbGfEAvxT61jYtLV-dHsbfysj_rDVhw0mL7WtvsxxNW7L71k/exec?api=1';
-  const SHELL_VERSION = '2026-11-28.2';
+  const SHELL_VERSION = '2026-11-29.1';
   const CACHE_VERSION = 'booth-booking-v1';
   const CACHE_KEY = 'booth.cache.booking.v1';
   var SSO_HANDOFF = '', EXPECTED_PERSON_ID = '', EXPECTED_CACHE_IDENTITY = '';
@@ -2613,6 +2622,7 @@
   function renderAlloc(a) {
     allocationState_ = a;
     $('allocCard').style.display = '';
+    allocDoneRender_(a);
     $('boothCount').textContent = a.locations.length
       ? a.locations.length + ' booth' + (a.locations.length === 1 ? '' : 's')
       : 'none set';
@@ -3071,6 +3081,48 @@
      "Show <week>" then loads it; status says Loading… / Showing ✓ <week> (only once data arrived) /
      Not loaded ✗ + Retry (failure or 60s). This week / Next week stay one-tap. */
   var apPending_ = '', apShown_ = '', apLabels_ = {}, apSwitch_ = null;
+
+  /* Allocation done (29 Nov 2026): until Keson/Ryan/HQ marks the week done, changes apply with no Ryan approval.
+     'Saved' is shown only after the server confirms; a failure says Not saved and the button comes back to retry. */
+  var allocDoneNote_ = null, allocDoneBusy_ = false;
+  function allocDoneSet_(text, cls) { var el = $('allocDoneStatus'); if (!el) return; el.textContent = text; el.className = cls || ''; }
+  function allocDoneRender_(a) {
+    var d = (a && a.allocDone) || null, row = $('allocDoneRow'); if (!row) return;
+    var done = $('allocDoneBtn'), re = $('allocReopenBtn');
+    if (!d || !d.applies) {   // weeks before the Allocation done rule: nothing to show, the 24h rule always applies
+      done.style.visibility = 'hidden'; done.disabled = true; re.style.display = 'none'; re.disabled = true; allocDoneSet_('', ''); return;
+    }
+    var showDone = !!(d.canMark && !d.done), showRe = !!(d.canReopen && d.done);
+    done.style.display = ''; done.style.visibility = showDone ? 'visible' : 'hidden'; done.disabled = !showDone || allocDoneBusy_;
+    re.style.display = showRe ? '' : 'none'; re.disabled = !showRe || allocDoneBusy_;
+    if (allocDoneNote_ && allocDoneNote_.week === d.weekStart) { allocDoneSet_(allocDoneNote_.text, allocDoneNote_.cls); return; }
+    if (d.done) allocDoneSet_('Allocation done by ' + (d.doneByFirst || d.doneBy || 'someone') + ', ' + (d.doneAtLabel || ''), 'ok');
+    else allocDoneSet_('Week ' + d.weekLabel + ' \u00b7 Allocation in progress. Changes apply straight away.', '');
+  }
+  function allocDoneTap_(reopen) {
+    var a = allocationState_, d = a && a.allocDone; if (!d || allocDoneBusy_) return;
+    if (reopen && !window.confirm('Reopen the allocation for Week ' + d.weekLabel + '? Changes will apply straight away again, with no Ryan approval, until you mark it done.')) return;
+    if (!reopen && !window.confirm('Mark Week ' + d.weekLabel + ' allocation done? From now, changes within 24 hours go to Ryan Goh for approval.')) return;
+    allocDoneBusy_ = true; allocDoneNote_ = null;
+    $('allocDoneBtn').disabled = true; $('allocReopenBtn').disabled = true;
+    allocDoneSet_('Saving\u2026', '');
+    var what = function (r) { return 'Week ' + d.weekLabel + (reopen ? ' reopened' : ' marked done'); };
+    var onOk = function (r) {
+        allocDoneBusy_ = false;
+        var next = {}; Object.keys(d).forEach(function (k) { next[k] = d[k]; });
+        if (r && typeof r === 'object') Object.keys(r).forEach(function (k) { if (k !== 'message' && k !== 'changed') next[k] = r[k]; });
+        allocationState_.allocDone = next;
+        allocDoneNote_ = { week: d.weekStart, text: 'Saved \u2713 Week ' + d.weekLabel + (reopen ? ' reopened' : ' marked done'), cls: 'ok' };
+        allocDoneRender_(allocationState_);
+    };
+    var onFail = function (err) {
+        allocDoneBusy_ = false;
+        allocDoneNote_ = { week: d.weekStart, text: 'Not saved \u2014 ' + ((err && err.message) ? String(err.message).replace(/^Error:\s*/, '') : 'try again') + '. Tap the button to retry.', cls: 'wgErr' };
+        allocDoneRender_(allocationState_);
+    };
+    if (reopen) writeRun_('reopenAllocation', [token, d.weekStart], what, onOk, onFail);
+    else writeRun_('markAllocationDone', [token, d.weekStart], what, onOk, onFail);
+  }
   function apLabel_(week) { return apLabels_[week] || week; }
   function apStatus_(text, bad) {
     var el = $('allocWeekStatus'); if (!el) return;
@@ -4543,6 +4595,9 @@
   function loadWeekGrid() {
     run('getWeekGrid', [token, allocWeek], renderWeekGrid);
   }
+
+  $('allocDoneBtn').onclick = function () { allocDoneTap_(false); };
+  $('allocReopenBtn').onclick = function () { allocDoneTap_(true); };
 
   $('allToggle').onclick = function () {
     allocAll = !allocAll;
