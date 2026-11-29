@@ -461,19 +461,14 @@ body.bg-modal-open{ overflow: hidden; }
     <section id="postPassEasyGuide" class="event-card easyguide-card" aria-labelledby="postPassEasyGuideTitle"><h2 id="postPassEasyGuideTitle">Bells EasyGuide</h2><p class="event-note">Browse every course, brochure and fee you will be introducing at booths. Same guide as in My Journey.</p><div class="event-actions"><button id="openEasyGuide" class="btn btn-primary" type="button">Open EasyGuide</button></div></section>
     <section id="postPassComplete" class="post-pass-complete" hidden><h2>Onboarding preparation submitted</h2><p id="postPassPreviewDone" class="preview-note" hidden>Preview only — nothing was saved and no leader was notified. <button id="postPassPreviewBack" type="button" class="link-btn">Back to the form</button></p><p id="postPassCompleteTime">Your leaders can see your response. A copy was sent to your registered email.</p><div id="postPassNextPanel"><h3>What happens after this</h3><ol class="next-steps"><li><strong>Momentum Monday</strong> — there is roleplay, so come with the script memorised.</li><li><strong>BELLS + Enspire Onboarding</strong> — bring these six, saved on your phone. Do not upload them anywhere.<ul class="document-list"><li>NRIC</li><li>Bank account number</li><li>Passport photo</li><li>Highest Qualification cert</li><li>Academic Transcript (from Highest Education)</li><li>Resume</li></ul></li><li><strong>Fill the New Intrapreneur form</strong> after Onboarding.<span id="postPassIntraSlot"><span id="postPassIntraLocked" class="intra-locked">🔒 Opens after Bells Onboarding</span><a id="postPassIntraForm" href="https://docs.google.com/forms/d/e/1FAIpQLScKchU5t56Aq0IyvYhQQkfvuOA94_2hmdxlx8ElQabFwWEO8Q/viewform" target="_blank" rel="noopener" hidden>open the form</a></span>Use the same Enspire Gmail you entered here.</li><li><strong>My Journey opens</strong> — once that form is in, your account is created automatically and we email the sign-in link to your Enspire Gmail. That is where you log your quest steps from then on.</li></ol></div><div id="postPassScriptPanel"><h3>Now memorise the booth script</h3><p>Momentum Monday has roleplay, so read this through before you come.</p><details class="script-doc" open><summary>Booth script</summary><div class="script-body">
 <p class="script-lead">Booth sales is one of the fastest ways to gain new leads, closings, and experience in direct sales. Those who take initiative and push beyond their comfort zones will achieve higher sales, higher commissions, and more bonuses.</p>
-<section class="script-card"><h3>Section 1: Who to Look For?</h3>
-<p>They will provide guidance, answer questions, and ensure that booth operations run smoothly.</p>
-<ul><li><strong>Aquila Operations IC:</strong> Keson (+65 8899 4274)</li><li><strong>Synergy Operations IC:</strong> Gaile (+65 8857 0902)</li></ul>
-<p class="muted">If you have any doubts, reach out to the respective Operations IC</p>
-</section>
-<section class="script-card"><h3>Section 2: Mindset for Booth</h3>
+<section class="script-card"><h3>Section 1: Mindset for Booth</h3>
 <p>Booth sales are a game of persistence, energy, and strategy. The right mindset makes all the difference between success and failure.</p>
 <h4>Key Mindsets to Adopt:</h4>
 <div class="script-stage stage-2"><p>✅ <strong>Every passerby is a potential lead</strong> – At booths, opportunity walks past you every minute. Don’t judge too quickly — your next closing could be someone you almost ignored.</p></div>
 <div class="script-stage stage-3"><p>✅ <strong>Energy attracts, hesitation repels</strong> – People are drawn to enthusiasm and confidence. Smile, move with purpose, and make them want to stop and talk to you.</p></div>
 <div class="script-stage stage-4"><p>✅ <strong>A ‘No’ is just a step closer to a ‘Yes’</strong> – Booth sales is a numbers game. Keep moving, keep engaging — every conversation increases your chances of closing.</p></div>
 </section>
-<section class="script-card script-card-bare"><h3>Section 3: Booth Script</h3>
+<section class="script-card script-card-bare"><h3>Section 2: Booth Script</h3>
 <div class="script-stage stage-1"><h4>1️⃣ Break Ice (“Catch &amp; Stop”)</h4>
 <p>Your only goal here is to make them stop and take the brochure. Don’t overthink. Keep energy high, smile, and make eye contact.</p>
 <p><strong>Body Language:</strong></p>
@@ -946,7 +941,7 @@ Submit this page now. The form link appears on the next screen and unlocks once 
     // Fill in the existing Apps Script deployment ID only after the server door is deployed.
     // Keep ?api=1: it selects the explicit OWC allow-list rather than the normal HTML page.
     const API_URL='https://script.google.com/macros/s/AKfycbxjBxiXrKrA5gcOwgd0FFEexEdJ6UPXf0eIk9gpllk619K43v3tGcGAHr_msUqYTuIy/exec?api=1';
-    const BUILD='2026-11-29.1';
+    const BUILD='2026-11-29.2';
     (function selfUpdate_(){
       try{
         fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():null).then(value=>{
