@@ -418,7 +418,6 @@ body.bg-modal-open{ overflow: hidden; }
 .tp6-note{color:var(--muted);font-size:11px;line-height:1.5;margin:8px 0 0}
 .tp6-t td[data-tp-month]{cursor:pointer}
 .tpw-title{font-size:clamp(19px,5.6vw,24px)!important}
-.tpw-top{display:flex;justify-content:flex-end;min-height:22px}
 .tpw-chips{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin-top:8px}
 .tpw-chips .srcchip{min-width:0;padding-left:2px;padding-right:2px;text-align:center;white-space:nowrap}
 .tpw-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
@@ -1328,7 +1327,7 @@ body.bg-modal-open{ overflow: hidden; }
   /* Build stamp. iPhone Home Screen apps can keep an old copy of this page for minutes after a
    * publish, so each open compares itself with version.txt (never cached) and reloads once if it is
    * behind. The stamp is also shown under the page so a screenshot says which build it was. */
-  const BUILD='2026-11-30.5';
+  const BUILD='2026-11-30.6';
   (function selfUpdate_(){
     try{
       fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():null;}).then(function(v){
@@ -1497,20 +1496,21 @@ body.bg-modal-open{ overflow: hidden; }
   function tpwHtml_(p){
     const hl=tpwMonth,chip=tpwChip,chips=[['all','All'],['pv','PV'],['opps','Opps'],['ipa','IPA hrs']].map(c=>'<button class="srcchip" type="button" data-tpw-chip="'+c[0]+'" aria-pressed="'+(chip===c[0])+'">'+c[1]+'</button>').join('');
     const n=p.weeks.length;
-    return '<div class="tpw-top"><button class="tp-back" type="button" id="tpwDetails">Full details (SUV, coaching) &rsaquo;</button></div>'
-      +'<section class="card tpw-card"><div class="tpw-chips" role="group" aria-label="Measure">'+chips+'</div>'
+    return '<section class="card tpw-card"><div class="tpw-chips" role="group" aria-label="Measure">'+chips+'</div>'
       +tpwChart_(p,chip==='all'?'pv':chip,hl)+'<div class="tpw-facts">'+tpwFacts_(p,chip)+'</div></section>'
       +'<section class="card tpw-card"><b>'+(tpwAll?'All '+n+' weeks':'Last 10 weeks')+', week starting</b>'+tpwMonthLine_(p,hl)+tpwTableHtml_(p,hl)
       +'<button class="btn ghost mini tpw-more" type="button" id="tpwAll">'+(tpwAll?'Show last 10 weeks':'Show all '+n+' weeks')+'</button>'
-      +'<p class="tp6-note">&ndash; = not logged (never shown as 0). * = this week so far. Weeks run Monday to Sunday. Here a week belongs to the month its Monday falls in, so weeks add up to months; the 6-month table counts PV by the day it was sold, so a month there can differ slightly from the sum of its weeks. Convos = conversations logged. IPA booked = booth hours booked for the week; IPA done = hours of shifts marked Present or Late. They are two separate measures, not a ratio. '+esc(p.ledgerNote||'')+'</p></section>';
+      +'<p class="tp6-note">&ndash; = not logged (never shown as 0). * = this week so far. Weeks run Monday to Sunday. Here a week belongs to the month its Monday falls in, so weeks add up to months; the 6-month table counts PV by the day it was sold, so a month there can differ slightly from the sum of its weeks. Convos = conversations logged. IPA booked = booth hours booked for the week; IPA done = booth hours attended that week. They are two separate measures, not a ratio. '+esc(p.ledgerNote||'')+'</p></section>';
   }
+  function tpwCoachCard_(p){return p.coaching?'<section class="card tp-coach" id="tpCoach"><b>Coaching brief</b><div id="tpCoachBody"></div><div class="tp-save" id="tpSave" role="status"><span></span><button class="btn ghost mini" type="button" id="tpRetry">Retry</button></div></section>':'';}
   function tpwRender_(p){
     if(tpwFresh){tpwFresh=false;if(tpwMonth){const i=p.weeks.findIndex(w=>w.month===tpwMonth);if(i>=0&&i<p.weeks.length-10)tpwAll=true;tpwScroll=true;}}
     $('tpPersonName').textContent=p.person.name+' \u00b7 week by week';$('tpPersonName').classList.toggle('tpw-title',true);$('tpBackTeam').innerHTML='&larr; 6 months';
-    $('tpBody').innerHTML=tpwHtml_(p);
+    const pid=String(p.person.id),main=$('tpwMain');
+    if(main&&$('tpCoach')&&main.getAttribute('data-tpw-pid')===pid)main.innerHTML=tpwHtml_(p);
+    else{$('tpBody').innerHTML='<div id="tpwMain" data-tpw-pid="'+esc(pid)+'">'+tpwHtml_(p)+'</div>'+tpwCoachCard_(p);tpCoachMount_();if($('tpRetry'))$('tpRetry').onclick=()=>{if(tpLastSave)tpSave_.apply(null,tpLastSave);};}
     document.querySelectorAll('[data-tpw-chip]').forEach(b=>b.onclick=()=>{tpwChip=b.dataset.tpwChip;renderTeamPerformance_();});
     $('tpwAll').onclick=()=>{tpwAll=!tpwAll;renderTeamPerformance_();};
-    $('tpwDetails').onclick=()=>{tpWeeks=false;tpReturnWeeks=true;tpMode='week';tpAnchor='';loadTeamPerformance_();};
     if($('tpwClear'))$('tpwClear').onclick=()=>{tpwMonth='';renderTeamPerformance_();};
     if(tpwScroll){tpwScroll=false;const r=document.querySelector('.tpw-t tr.hl');if(r&&r.scrollIntoView)r.scrollIntoView({block:'center'});}
   }
