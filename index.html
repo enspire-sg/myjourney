@@ -1334,7 +1334,7 @@ body.bg-modal-open{ overflow: hidden; }
   /* Build stamp. iPhone Home Screen apps can keep an old copy of this page for minutes after a
    * publish, so each open compares itself with version.txt (never cached) and reloads once if it is
    * behind. The stamp is also shown under the page so a screenshot says which build it was. */
-  const BUILD='2026-11-30.12';
+  const BUILD='2026-12-01.1';
   (function selfUpdate_(){
     try{
       fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():null;}).then(function(v){
@@ -3938,7 +3938,8 @@ function titleHtml(it){ if(guideIndex[it.id])return '<a href="#" data-guide="'+e
     if(!token||!own||own.indexOf('script.google.com')<0||viewAs)return Promise.resolve(null);
     if(boothHandoffPrefetch_&&Date.now()-boothHandoffPrefetchedAt_<90000)return boothHandoffPrefetch_;
     boothHandoffPrefetchedAt_=Date.now();
-    boothHandoffPrefetch_=run('issueBoothHandoff',token).catch(e=>{
+    const synB=!!(ownData&&ownData.links&&ownData.links.boothAud==='booth-synergy');   /* Synergy has its own app, audience and secret */
+    boothHandoffPrefetch_=(synB?run('issueBoothSynergyHandoff',token):run('issueBoothHandoff',token)).catch(e=>{
       boothHandoffPrefetch_=null;boothHandoffPrefetchedAt_=0;throw e;
     });
     return boothHandoffPrefetch_;
@@ -3946,7 +3947,8 @@ function titleHtml(it){ if(guideIndex[it.id])return '<a href="#" data-guide="'+e
   async function openBooth_(){
     const own=viewAs?(data&&data.links&&data.links.booth):(ownData&&ownData.links&&ownData.links.booth);   /* View as: the previewed person's own link */
     if(own&&own.indexOf('script.google.com')<0&&own.indexOf('enspire-sg.github.io/myjourney/booth')<0){ window.open(own,'_blank','noopener'); return; }
-    const base='https://enspire-sg.github.io/myjourney/booth/';
+    const lk=viewAs?(data&&data.links):(ownData&&ownData.links);
+    const base=(lk&&lk.boothAud==='booth-synergy')?'https://enspire-sg.github.io/myjourney/booth-synergy/':'https://enspire-sg.github.io/myjourney/booth/';   /* View as a Synergy person opens the Synergy shell */
     if(viewAs){ window.open(base,'_blank','noopener'); return; }   /* preview: never hand off or sign in as them; open the booth shell on the viewer's own session */
     const personId=String(ownData&&ownData.person&&ownData.person.id||data&&data.person&&data.person.id||'');
     const boothQuickBtn=$('boothQuickBtn');
