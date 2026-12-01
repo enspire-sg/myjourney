@@ -39,6 +39,11 @@
  * that has failed, and not-allowed rather than wait. */
 .btn.preview-only{cursor:not-allowed;border-style:dashed}.btn.block{width:100%}
     input,textarea{width:100%;border:1px solid var(--line);border-radius:13px;background:#0b1628;color:var(--ink);padding:13px 14px;outline:none}input:focus,textarea:focus{border-color:var(--gold);box-shadow:0 0 0 3px rgba(245,193,79,.12)}textarea{min-height:140px;resize:vertical;line-height:1.5}
+    /* iOS gives date controls an intrinsic minimum width wider than their card. Keep the native
+       picker, but make this field obey the same box and left alignment as the other My Client inputs. */
+    #oppDate{display:block;width:100%;min-width:0;max-width:100%;box-sizing:border-box;-webkit-appearance:none;appearance:none;text-align:left}
+    #oppDate::-webkit-date-and-time-value{text-align:left;min-height:1.2em}
+    #oppDate::-webkit-datetime-edit{padding:0}
 .learner-grid .field{min-width:0}.learner-grid .field label{line-height:1.3}.learner-grid input:not([type=checkbox]),.learner-grid select{display:block;margin:0;width:100%;min-width:0;max-width:100%;height:48px;min-height:48px;padding:0 14px;line-height:normal;box-sizing:border-box}.learner-grid input[type=date]{-webkit-appearance:none;appearance:none;text-align:left}.learner-grid input[type=date]::-webkit-date-and-time-value{text-align:left;min-height:1.2em}.learner-grid input[type=date]::-webkit-datetime-edit{padding:0}.learner-logo{display:block;height:56px;width:auto;max-width:100%;box-sizing:content-box;padding:8px 14px;margin:0 0 14px;background:#fff;border-radius:14px}
     .field{display:grid;gap:8px;margin-top:14px}.field label{font-weight:750;font-size:14px}
     .ipa-question{font-size:18px!important;font-weight:800!important;line-height:1.3}.ipa-subheading{font-size:14px!important;line-height:1.45}
@@ -680,6 +685,7 @@ body.bg-modal-open{ overflow: hidden; }
       <div class="field"><label for="oppPhone">Whatsapp Number<span class="req"> *</span> <span class="muted small">(8 digits)</span></label><input id="oppPhone" type="tel" inputmode="tel" autocomplete="off" placeholder="9123 4567"></div>
       <div class="row" style="margin-top:16px"><button class="btn primary block" id="oppSubmit" type="button">My Client</button></div>
       <div id="oppSlot" role="status" aria-live="polite" style="min-height:112px;margin-top:14px"></div>
+      <div id="oppWaSlot" style="min-height:84px;margin-top:10px"></div>
       <div id="oppTally" role="status" aria-live="polite" style="min-height:104px;margin-top:12px"></div>
     </section>
 
@@ -1334,7 +1340,7 @@ body.bg-modal-open{ overflow: hidden; }
   /* Build stamp. iPhone Home Screen apps can keep an old copy of this page for minutes after a
    * publish, so each open compares itself with version.txt (never cached) and reloads once if it is
    * behind. The stamp is also shown under the page so a screenshot says which build it was. */
-  const BUILD='2026-12-01.1';
+  const BUILD='2026-12-01.2';
   (function selfUpdate_(){
     try{
       fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():null;}).then(function(v){
@@ -2765,6 +2771,20 @@ function titleHtml(it){ if(guideIndex[it.id])return '<a href="#" data-guide="'+e
     oppTallyRender();
   }
   function oppTallyNoteSave(date,src){ if(src==='Booth')oppTallyAdj.push({date:String(date||''),at:Date.now()}); oppTallyRender(); }
+  /* My Client WhatsApp button (1 Dec 2026): after a CONFIRMED save only, a link to wa.me with a prefilled, editable
+   * message. Nothing is sent by the app; the user taps it and sends from WhatsApp. Cleared on every new attempt. */
+  function oppWaMessage_(client,me){ return 'Hi '+String(client||'').replace(/\s+/g,' ').trim()+', '+String(me||'').replace(/\s+/g,' ').trim()+' here!'; }
+  function oppWaLink_(r,client){
+    if(!r||r.saved!==true||(r.status!=='created'&&r.status!=='linked'))return '';
+    const num=oppPhone8(r.whatsappPhone), who=String(r.intrapreneurName||'').replace(/\s+/g,' ').trim(), name=String(client||'').replace(/\s+/g,' ').trim();
+    if(!num||!who||!name)return '';
+    return 'https://wa.me/65'+num+'?text='+encodeURIComponent(oppWaMessage_(name,who)).replace(/[!'()*]/g,c=>'%'+c.charCodeAt(0).toString(16).toUpperCase());
+  }
+  function oppWaClear_(){ $('oppWaSlot').innerHTML=''; }
+  function oppWaShow_(r,client){
+    const url=oppWaLink_(r,client); if(!url){ oppWaClear_(); return; }
+    $('oppWaSlot').innerHTML='<a class="btn primary block" href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">Message '+esc(String(client||'').replace(/\s+/g,' ').trim())+' on WhatsApp</a><p class="muted small" style="margin:8px 0 0">Opens WhatsApp with a message ready. Nothing is sent until you tap Send.</p>';
+  }
   function oppShow(kind,title,text){ $('oppSlot').innerHTML='<div class="oppres '+kind+'"><b>'+esc(title)+'</b>'+esc(text)+'</div>'; }
   function renderOppSources(){
     $('oppSource').innerHTML=OPP_SOURCES.map(x=>'<button class="srcchip" type="button" aria-pressed="'+(x===oppSrc?'true':'false')+'" data-osrc="'+esc(x)+'">'+esc(x)+'</button>').join('');
@@ -2777,6 +2797,7 @@ function titleHtml(it){ if(guideIndex[it.id])return '<a href="#" data-guide="'+e
   }
   $('oppSubmit').onclick=async()=>{
     if(viewAs||oppBusy)return;
+    oppWaClear_();
     const name=$('oppName').value.trim(), phone=$('oppPhone').value, date=$('oppDate').value, src=oppSrc;
     if(name.length<2){ oppShow('bad','Not saved','Type the client\u2019s name.'); return; }
     if(!date){ oppShow('bad','Not saved','Pick the first contact date.'); return; }
@@ -2787,10 +2808,10 @@ function titleHtml(it){ if(guideIndex[it.id])return '<a href="#" data-guide="'+e
       const r=await run('addOpportunityByPhone',token,{name:name,phone:phone,source:src,date:date});
       if(r&&r.saved===true&&r.status==='created'){
         oppShow('new','Client added \u2713',r.opportunityAppeared===true?'Saved \u2713 Their opportunity was created automatically.':'Saved \u2713 The opportunity usually appears within a minute.');
-        $('oppName').value=''; $('oppPhone').value=''; oppTallyNoteSave(date,src);
+        oppWaShow_(r,name); $('oppName').value=''; $('oppPhone').value=''; oppTallyNoteSave(date,src);
       }else if(r&&r.saved===true&&r.status==='linked'){
         oppShow('old','Added to '+(r.clientName||'your existing client')+' \u2713','Saved \u2713 This client was closed before, so a new opportunity was added to them.');
-        $('oppName').value=''; $('oppPhone').value=''; oppTallyNoteSave(date,src);
+        oppWaShow_(r,r.clientName||name); $('oppName').value=''; $('oppPhone').value=''; oppTallyNoteSave(date,src);
       }else if(r&&r.status==='already_open'){
         oppShow('open','Already open in your own tracker','Not saved. This number already has an open opportunity in your own tracker. Nothing created.');
       }else if(r&&r.status==='refused'){
