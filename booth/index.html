@@ -199,6 +199,19 @@
   .sumh { font-size:17px; font-weight:750; color:var(--head); }
   .rules { margin:12px 0 0; padding-left:18px; font-size:14px; color:var(--ink); }
   .rules li { margin:6px 0; }
+  /* Booth IC (Assessment) panel, 2 Dec 2026. Fixed-height status line so the buttons never move. */
+  .icAssess { margin:8px 0 4px; padding:8px 10px; border:1px solid #2f7d5b; border-radius:10px; background:rgba(47,125,91,.10); font-size:13px; }
+  .icAssess summary { cursor:pointer; font-weight:600; }
+  .icAssess label { display:block; margin:8px 0 3px; color:#8a97b3; font-size:12px; font-weight:600; }
+  .icAssess select { width:100%; min-height:40px; font-size:14px; }
+  .icAssess .icAssessNote { margin:8px 0; padding:8px; border-radius:8px; background:rgba(47,125,91,.15); }
+  .icAssess button { min-height:40px; width:100%; margin-top:8px; font-weight:700; }
+  .icAssess .icAssessRow { display:flex; gap:8px; }
+  .icAssess .icAssessRow button { width:auto; flex:1; }
+  .icAssess .icAssessMsg { min-height:34px; margin-top:6px; font-size:12px; }
+  .icAssess .icAssessMsg.bad { color:#ff8f8f; }
+  .icAssess .icAssessMsg.ok { color:#6fe0a3; }
+  @media (min-width:900px) { .icAssess { max-width:420px; } }
   .slot { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin:6px 0; font-size:14px; }
   .slot .lbl { min-width:108px; color:var(--muted); font-size:13px; }
   .slot select { padding:7px 9px; border:1px solid var(--edge); border-radius:8px;
@@ -985,7 +998,7 @@
 
 <script>
   const API_URL = 'https://script.google.com/macros/s/AKfycbyPzSp6MnZawHioc_qWsbGfEAvxT61jYtLV-dHsbfysj_rDVhw0mL7WtvsxxNW7L71k/exec?api=1';
-  const SHELL_VERSION = '2026-11-30.1';
+  const SHELL_VERSION = '2026-12-02.1';
   const CACHE_VERSION = 'booth-booking-v1';
   const CACHE_KEY = 'booth.cache.booking.v1';
   var SSO_HANDOFF = '', EXPECTED_PERSON_ID = '', EXPECTED_CACHE_IDENTITY = '';
@@ -2861,6 +2874,8 @@
             wrap.appendChild(icSelect(b.location, d.day, s.shift, 'Entrepreneur IC', s.entIC || b.entIC,
                                       s.entCandidates || b.entCandidates || []));
             wrap.appendChild(icSelect(b.location, d.day, s.shift, 'Booth IC', s.boothIC, s.candidates));
+            var apanel = assessmentPanel_(a, b.location, label(b.location), d.day, s.shift, s.assessment);
+            if (apanel) wrap.appendChild(apanel);
             wrap.appendChild(addPersonControl(a, d, b, s));
             s.people.forEach(function (n) {
               wrap.appendChild(personRow(d.day, s.shift, n, b.location, s.running, b.location,
@@ -3981,6 +3996,64 @@
     return panel;
   }
 
+  /* Booth IC (Assessment): TL Probation candidate under a supervising Ops IC / Agency Head, one booth shift only (2 Dec 2026).
+     Every message comes from the server; 'Saved' shows only after it confirms. */
+  function assessTitle_(n) { return String(n || '').toLowerCase().replace(/(^|[\s'\-])([a-z])/g, function (_, b, l) { return b + l.toUpperCase(); }); }
+  function assessmentPanel_(a, loc, locLabel, day, shift, view) {
+    if (!view || (!view.person && !(view.candidates && view.candidates.length))) return null;
+    var box = document.createElement('details'); box.className = 'icAssess';
+    if (view.person) box.open = true;
+    var sum = document.createElement('summary');
+    sum.textContent = view.person ? 'IC assessment: ' + assessTitle_(view.person) + ' (' + view.status + ')' : 'Set IC assessment';
+    box.appendChild(sum);
+    var msg = document.createElement('div'); msg.className = 'icAssessMsg'; msg.setAttribute('role', 'status');
+    function say(t, cls) { msg.className = 'icAssessMsg ' + (cls || ''); msg.textContent = t || ''; }
+    var what = ' ' + day + ' ' + shift + ' at ' + locLabel;
+    if (view.canEdit !== false && view.candidates) {
+      var l1 = document.createElement('label'); l1.textContent = 'Assessment candidate (TL Probation)';
+      var cs = document.createElement('select'); cs.setAttribute('aria-label', 'Assessment candidate' + what);
+      cs.innerHTML = '<option value="">— none —</option>';
+      view.candidates.forEach(function (n) { var o = document.createElement('option'); o.value = n; o.textContent = assessTitle_(n) + ' · TL Probation'; if (n === view.person) o.selected = true; cs.appendChild(o); });
+      var l2 = document.createElement('label'); l2.textContent = 'Supervising IC (Ops IC / Agency Head on this shift)';
+      var ss = document.createElement('select'); ss.setAttribute('aria-label', 'Supervising IC' + what);
+      (view.supervisors || []).forEach(function (n) { var o = document.createElement('option'); o.value = n; o.textContent = assessTitle_(n); if (n === view.supervisor) o.selected = true; ss.appendChild(o); });
+      if (!(view.supervisors || []).length) { ss.innerHTML = '<option value="">— no supervisor on this shift —</option>'; }
+      var note = document.createElement('div'); note.className = 'icAssessNote';
+      note.textContent = 'Both must be assigned to this booth shift. The candidate gets IC controls for this shift only.';
+      var save = document.createElement('button'); save.className = 'mark'; save.textContent = 'Save assessment';
+      save.onclick = function () {
+        save.disabled = true; say('Saving…', '');
+        var chosen = cs.value;
+        writeRun_('setAssessmentIC', [token, loc, day, shift, chosen, ss.value, a.weekStart],
+          chosen ? 'Assessment set: ' + assessTitle_(chosen) : 'Assessment cleared' + what,
+          function (fresh) { save.disabled = false; renderAll(fresh); },
+          function (e) { save.disabled = false; say('Not saved: ' + ((e && e.message) ? e.message : String(e || 'Could not save.')).replace(/^(?:Error:\s*)+/, ''), 'bad'); });
+      };
+      box.appendChild(l1); box.appendChild(cs); box.appendChild(l2); box.appendChild(ss); box.appendChild(note); box.appendChild(save);
+    }
+    if (view.person && view.canDecide && view.status !== 'Pass') {
+      var h = document.createElement('label'); h.textContent = 'After the shift · supervisor only'; box.appendChild(h);
+      var row = document.createElement('div'); row.className = 'icAssessRow';
+      ['Retry', 'Pass'].forEach(function (verdict) {
+        var b = document.createElement('button'); b.textContent = verdict === 'Pass' ? 'Pass ✓' : 'Retry'; b.disabled = !view.ended;
+        b.onclick = function () {
+          Array.prototype.forEach.call(row.getElementsByTagName('button'), function (x) { x.disabled = true; });
+          writeRun_('recordIcAssessment', [token, loc, day, shift, view.person, verdict, '', a.weekStart],
+            verdict + ' recorded: ' + assessTitle_(view.person),
+            function (fresh) { renderAll(fresh); },
+            function (e) { Array.prototype.forEach.call(row.getElementsByTagName('button'), function (x) { x.disabled = false; }); say('Not saved: ' + ((e && e.message) ? e.message : String(e || 'Could not save.')).replace(/^(?:Error:\s*)+/, ''), 'bad'); });
+        };
+        row.appendChild(b);
+      });
+      box.appendChild(row);
+      var fine = document.createElement('div'); fine.className = 'icAssessMsg';
+      fine.textContent = view.ended ? 'Pass verifies the My Journey certification step. It does not skip other certification requirements.' : 'Pass / Retry unlock when the shift has finished.';
+      box.appendChild(fine);
+    }
+    box.appendChild(msg);
+    return box;
+  }
+
   function weekGridICSelect(a, booth, day, shift, role) {
     var isEntrepreneur = role === 'Entrepreneur IC';
     var current = isEntrepreneur ? shift.entrepreneurICValue : shift.boothICValue;
@@ -4335,6 +4408,10 @@
       controls.appendChild(weekGridICSelect(a, booth, day, shift, 'Entrepreneur IC'));
       controls.appendChild(weekGridICSelect(a, booth, day, shift, 'Booth IC'));
       controls.appendChild(weekGridAddPerson(a, booth, day, shift));
+    }
+    if (!shift.notRunning && shift.assessment) {
+      var ap = assessmentPanel_(a, booth.name, booth.label, day.day, shift.shift, shift.assessment);
+      if (ap) controls.appendChild(ap);
     }
     return controls;
   }
