@@ -506,6 +506,7 @@ body.bg-modal-open{ overflow: hidden; }
     <section class="card" id="learnerListCard">
       <div class="row"><div><h2 id="learnerListTitle">My learners</h2><p class="muted small">Private records for you to copy into the BELLS TMS sign-up form yourself.</p></div><div class="spacer"></div><button class="btn ghost mini" id="learnerRefresh" type="button">Refresh</button></div>
       <div class="message" id="learnerListMsg" role="status" style="display:block;min-height:48px;visibility:hidden"></div>
+      <div class="ir-fresh" id="learnerFresh" role="status" aria-live="polite"></div>
       <div id="learnerList" style="margin-top:12px"><p class="muted small">Loading&hellip;</p></div>
     </section>
 
@@ -819,6 +820,7 @@ body.bg-modal-open{ overflow: hidden; }
     </section>
     <section class="card hidden" id="panelLeaders">
       <div class="row"><h2>People by stage</h2><div class="spacer"></div><div class="row" style="gap:4px"><button class="btn secondary mini" id="lViewBoard" type="button">Board</button><button class="btn ghost mini" id="lViewTable" type="button">Table</button><button class="btn ghost mini" id="lViewStuck" type="button">Stuck</button></div><label class="muted small" style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="lInactive" style="width:16px;height:16px;accent-color:var(--gold)">show inactive</label><select id="lAgency" style="width:auto"></select></div>
+      <div class="ir-fresh" id="boardFresh" role="status" aria-live="polite"></div>
       <div id="lExceptions" style="margin-top:10px"></div>
       <div id="lBoard" style="margin-top:12px"></div>
       <div id="lTable" class="hidden" style="margin-top:12px;overflow-x:auto"></div>
@@ -1351,7 +1353,7 @@ body.bg-modal-open{ overflow: hidden; }
   /* Build stamp. iPhone Home Screen apps can keep an old copy of this page for minutes after a
    * publish, so each open compares itself with version.txt (never cached) and reloads once if it is
    * behind. The stamp is also shown under the page so a screenshot says which build it was. */
-  const BUILD='2026-12-02.5';
+  const BUILD='2026-12-02.6';
   (function selfUpdate_(){
     try{
       fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():null;}).then(function(v){
@@ -1622,7 +1624,7 @@ body.bg-modal-open{ overflow: hidden; }
   function irUpdated_(ms){ return 'Updated '+tpClock_(ms); }
   function irFailed_(ms){ return 'Could not refresh - showing '+tpClock_(ms)+' copy'; }
   /* Forget what is held in memory too, so nothing shows for the next person who signs in on the same page. */
-  function irMemReset_(){ try{ ipoPayload=null; ipoIc=''; ipaPerformanceData=null; ipaReportData=null; appealData=null; fuData=null; fuFromCache=false; pipeData=null; pipeOpp=null; }catch(e){} }
+  function irMemReset_(){ try{ ipoPayload=null; ipoIc=''; ipaPerformanceData=null; ipaReportData=null; appealData=null; fuData=null; fuFromCache=false; pipeData=null; pipeOpp=null; board=null; boardCopy=false; boardBusy=false; learnerData=null; learnerKey=null; }catch(e){} }
   function irOppsCopy_(d){ return {items:(d.items||[]).map(function(o){ return {id:'',client:o.client,lead:o.lead,source:o.source,last:o.last,next:o.next,days:o.days,needs:o.needs,stale:o.stale,isNew:o.isNew,overdue:o.overdue}; }),counts:d.counts,more:d.more,today:d.today}; }
   function tpViewingMsg_(){ if(tpPayload&&tpPayload.viewingAs)msg($('tpMsg'),'Viewing as '+tpPayload.viewingAs.name+' \u2014 this is what they see.','info'); }
   async function loadTeamPerformance_(){msg($('tpMsg'),'','');loadKukupTeam_();tpPicker_();
@@ -3014,7 +3016,7 @@ function titleHtml(it){ if(guideIndex[it.id])return '<a href="#" data-guide="'+e
     document.querySelectorAll('[data-toggle-learner]').forEach(b=>b.onclick=()=>{ learnerOpenId=learnerOpenId===b.dataset.toggleLearner?'':b.dataset.toggleLearner; renderLearners_(); });
     document.querySelectorAll('[data-reveal-nric]').forEach(b=>b.onclick=()=>{ learnerNricShown[b.dataset.revealNric]=true; renderLearners_(); });
     document.querySelectorAll('[data-copy-field]').forEach(b=>b.onclick=()=>{ const p=b.dataset.copyField.split(':'), i=(learnerData.learners||[]).findIndex(r=>r.id===p[0]); copyLearnerField_(i,Number(p[1]),b); });
-    document.querySelectorAll('[data-entered]').forEach(b=>b.onclick=async()=>{ b.disabled=true; try{learnerData=await run('markLearnerEntered',token,b.dataset.entered);renderLearners_();}catch(e){alert(e.message);}finally{b.disabled=false;} });
+    document.querySelectorAll('[data-entered]').forEach(b=>b.onclick=async()=>{ b.disabled=true; try{learnerData=await run('markLearnerEntered',token,b.dataset.entered);irDrop_('learners');renderLearners_();}catch(e){alert(e.message);}finally{b.disabled=false;} });
 
   }
   function renderLearners_(){
@@ -3032,14 +3034,21 @@ function titleHtml(it){ if(guideIndex[it.id])return '<a href="#" data-guide="'+e
   async function loadLearners_(){
     const want=viewAs&&viewAs.id;
     const key=want||'self';
-    const stale=learnerData&&learnerKey===key;
-    if(stale)renderLearners_(); else $('learnerList').innerHTML='<p class="muted small">Loading&hellip;</p>';
+    const stale=learnerData&&learnerKey===key, cached=stale?null:irRead_('learners',function(p){return Array.isArray(p.learners);});
+    if(stale){ renderLearners_(); }
+    else if(cached){ learnerData=cached.payload; learnerKey=key; renderLearners_(); irFresh_('learnerFresh',irUpdated_(cached.savedAt)); }
+    else{ $('learnerList').innerHTML='<p class="muted small">Loading&hellip;</p>'; irFresh_('learnerFresh',''); }
     try{
       const fresh=want?await run('getLearnersAs',token,want):await run('getLearners',token);
-      learnerData=fresh; learnerKey=key; renderLearners_();
+      if(!token||(viewAs&&viewAs.id||'self')!==key)return;
+      learnerData=fresh; learnerKey=key; renderLearners_(); irWrite_('learners',irLearnerCopy_(fresh)); irFresh_('learnerFresh',irUpdated_(Date.now()));
     }
-    catch(e){ if(!stale)$('learnerList').innerHTML='<p class="message error">'+esc(e.message)+'</p>'; }
+    catch(e){ if(cached){ irFresh_('learnerFresh',irFailed_(cached.savedAt),true); } else if(!stale)$('learnerList').innerHTML='<p class="message error">'+esc(e.message)+'</p>'; }
   }
+  /* Saved copy of My learners: name, course, status and the saved date only (all already in the list). NRIC, contact details, copy buttons
+   * and ids are NOT kept, so the copy can show who is on the list but never opens details or marks anything: those wait for the live list. */
+  function irLearnerCopy_(d){ return {learners:(d.learners||[]).map(function(r,i){ return {id:'l'+i,name:r.name,course:r.course,status:r.status,submittedAt:r.submittedAt}; }),
+    preview:d.preview?{name:d.preview.name}:undefined,profile:d.profile?{name:d.profile.name}:undefined}; }
   function showStandingLearnerLink_(share){
     learnerShareUrl=share.url;$('learnerShareUrlText').textContent=share.url;$('learnerShareWhatsApp').href=share.whatsappUrl;
     ['learnerShareWhatsApp','learnerShareCopy'].forEach(id=>$(id).classList.remove('hidden'));
@@ -3066,7 +3075,7 @@ function titleHtml(it){ if(guideIndex[it.id])return '<a href="#" data-guide="'+e
   $('learnerForm').onsubmit=async e=>{
     e.preventDefault();if(viewAs)return;syncLearnerTikTokConfirm_();if(!learnerPublicMode&&selectedLearnerCourseNeedsSuitability_($('learnerProgram').value)&&!$('learnerTikTokConfirmed').checked){msg($('learnerMsg'),'Not saved — tick the suitability confirmation after testing all 4 points.','error');$('learnerTikTokConfirmed').focus();return;}if(!$('learnerForm').reportValidity())return;const button=$('learnerSubmit');button.disabled=true;msg($('learnerMsg'),learnerPublicMode?'Submitting details…':'Saving record…','info');
     try{if(learnerPublicMode){await run('submitLearnerInvitation',learnerPublicToken,learnerPayloadFromForm_());$('learnerForm').reset();$('learnerRegisterCard').classList.add('hidden');$('learnerPublicSuccess').classList.remove('hidden');$('learnerHeading').textContent='Submitted';$('learnerPreviewNote').textContent='Your details were sent.';msg($('learnerMsg'),'','');}
-      else{learnerData=await run('registerLearner',token,learnerPayloadFromForm_());$('learnerForm').reset();syncLearnerUnit_();fillLearnerCourses_();syncLearnerTikTokConfirm_();learnerTab='list';renderLearners_();msg($('learnerListMsg'),'Saved ✓ Learner record.','success');$('learnerListMsg').style.visibility='visible';}}
+      else{learnerData=await run('registerLearner',token,learnerPayloadFromForm_());irDrop_('learners');$('learnerForm').reset();syncLearnerUnit_();fillLearnerCourses_();syncLearnerTikTokConfirm_();learnerTab='list';renderLearners_();msg($('learnerListMsg'),'Saved ✓ Learner record.','success');$('learnerListMsg').style.visibility='visible';}}
     catch(err){msg($('learnerMsg'),err.message,'error');}finally{button.disabled=false;}
   };
   $('learnerShareCopy').onclick=async()=>{const copied=await copyText_(learnerShareUrl,$('learnerShareCopy'));msg($('learnerShareMsg'),copied?'Copied ✓':'Not copied — press and hold the link above to copy.',copied?'success':'error');};
@@ -4410,7 +4419,7 @@ function titleHtml(it){ if(guideIndex[it.id])return '<a href="#" data-guide="'+e
   $('planningAgency').onchange=renderPlanningList; $('planningSearch').oninput=renderPlanningList;
 
   // ---- leaders
-  let board=null, boardKey='', person=null, agencyFilter='', leaderView='board', sortKey='stage', sortDir=1;
+  let board=null, boardKey='', boardCopy=false, boardBusy=false, person=null, agencyFilter='', leaderView='board', sortKey='stage', sortDir=1;
   const COLS=[['name','Name'],['agency','Agency'],['stage','Stage'],['days','Days'],['mentor','Mentor'],['iq','IQ steps'],['sessions','Sessions'],['tlq','TLQ'],['eq','EQ'],['pv','PV month'],['rsWeeks','RS weeks total'],['shifts','Shifts'],['pending','To verify']];
   const RATIO=/^\d+\/\d+$/;
   function cellVal(c,k){ if(c.q&&k in c.q)return c.q[k]; return c[k]; }
@@ -4419,22 +4428,40 @@ function titleHtml(it){ if(guideIndex[it.id])return '<a href="#" data-guide="'+e
   function renderTable(cards){ const rows=cards.slice().sort((a,b)=>{ const x=sortVal(a,sortKey), y=sortVal(b,sortKey); return (x<y?-1:x>y?1:0)*sortDir||a.name.localeCompare(b.name); });
     $('lTable').innerHTML='<table class="tbl"><thead><tr>'+COLS.map(kl=>'<th data-sort="'+kl[0]+'" class="'+(kl[0]===sortKey?'on':'')+'">'+kl[1]+(kl[0]===sortKey?(sortDir>0?' ↑':' ↓'):'')+'</th>').join('')+'</tr></thead><tbody>'+rows.map(c=>'<tr data-person="'+esc(c.id)+'">'+COLS.map(kl=>{ const k=kl[0], v=cellVal(c,k); const num=['days','pv','rsWeeks','shifts','pending'].includes(k); return '<td class="'+(num?'num':'')+'">'+(k==='pv'?fmt(v):['iq','sessions','tlq','eq'].includes(k)?ratioHtml(v):esc(v==null?'':v))+'</td>'; }).join('')+'</tr>').join('')+'</tbody></table>';
     document.querySelectorAll('[data-sort]').forEach(th=>th.onclick=()=>{ const k=th.dataset.sort; if(sortKey===k)sortDir=-sortDir; else { sortKey=k; sortDir=1; } renderTable(cards); });
-    document.querySelectorAll('#lTable [data-person]').forEach(tr=>tr.onclick=()=>openPerson(tr.dataset.person)); }
+    document.querySelectorAll('#lTable [data-person]').forEach(tr=>tr.onclick=()=>openBoardPerson_(tr.dataset.person)); }
   $('lViewBoard').onclick=()=>{ leaderView='board'; renderLeaders(); }; $('lViewTable').onclick=()=>{ leaderView='table'; renderLeaders(); }; $('lViewStuck').onclick=()=>{ leaderView='stuck'; track_('leaders:stuck'); renderLeaders(); };
-  async function renderLeaders(){ const key=viewAs?String(viewAs.id):'self'; if(!board||boardKey!==key){ $('lBoard').innerHTML='<p class="muted">Loading…</p>'; try{ board=viewAs?await run('getLeaderBoardAs',token,viewAs.id):await run('getLeaderBoard',token); boardKey=key; }catch(e){ $('lBoard').innerHTML='<p class="muted">'+esc(e.message)+'</p>'; return; } }
+  /* Saved copy of the People board (names, stage, agency, days, PV, IQ ratios and the who-needs-attention lines: all already on this screen).
+   * No ids are kept (rows get throw-away numbers) so a copy can show but never open a person or approve anything: those wait for the live board. */
+  function irBoardCopy_(b){ const map={}; const cards=(b.cards||[]).map(function(c,i){ map['c'+c.id]='c'+i; return {id:'c'+i,name:c.name,agency:c.agency,stage:c.stage,active:c.active,days:c.days,idle:c.idle,mentor:c.mentor,iq:c.iq,pv:c.pv,pending:c.pending,q:c.q}; });
+    const ex=(b.exceptions||[]).filter(function(x){ return map['c'+x.id]; }).map(function(x){ return {id:map['c'+x.id],name:x.name,what:x.what}; });
+    return {stages:b.stages||[],agencies:b.agencies||[],cards:cards,exceptions:ex}; }
+  function openBoardPerson_(pid){ if(boardCopy){ irFresh_('boardFresh','Refreshing - tap again in a moment'); return; } openPerson(pid); }
+  async function renderLeaders(){ const key=viewAs?String(viewAs.id):'self';
+    if(board&&boardKey===key&&(!boardCopy||boardBusy)){ renderLeadersView_(); return; }
+    const cached=irRead_('board',function(p){ return Array.isArray(p.cards)&&Array.isArray(p.stages); });
+    if(cached){ board=cached.payload; boardKey=key; boardCopy=true; irFresh_('boardFresh',irUpdated_(cached.savedAt)); renderLeadersView_(); }
+    else{ board=null; boardCopy=false; $('lBoard').innerHTML='<p class="muted">Loading…</p>'; irFresh_('boardFresh',''); }
+    boardBusy=true;
+    try{ const fresh=viewAs?await run('getLeaderBoardAs',token,viewAs.id):await run('getLeaderBoard',token);
+      if(!token||(viewAs?String(viewAs.id):'self')!==key)return;
+      board=fresh; boardKey=key; boardCopy=false; irWrite_('board',irBoardCopy_(fresh)); irFresh_('boardFresh',irUpdated_(Date.now()));
+    }catch(e){ if(!token||(viewAs?String(viewAs.id):'self')!==key)return; if(cached){ irFresh_('boardFresh',irFailed_(cached.savedAt),true); return; } $('lBoard').innerHTML='<p class="muted">'+esc(e.message)+'</p>'; return; }
+    finally{ boardBusy=false; }
+    renderLeadersView_(); }
+  function renderLeadersView_(){
     if(!$('lAgency').options.length){ $('lAgency').innerHTML='<option value="">All agencies</option>'+(board.agencies||[]).map(a=>'<option>'+esc(a)+'</option>').join(''); $('lAgency').onchange=()=>{ agencyFilter=$('lAgency').value; renderLeaders(); }; }
     const cards=(board.cards||[]).filter(c=>(!agencyFilter||c.agency===agencyFilter)&&($('lInactive').checked||(c.active&&c.stage!=='Left'&&c.stage!=='Paused'))); $('lInactive').onchange=renderLeaders;
     const ex=(board.exceptions||[]).filter(x=>cards.some(c=>c.id===x.id));
-    $('lExceptions').innerHTML=ex.length?'<div class="next" style="border-radius:14px;padding:12px 14px"><div class="eyebrow">Needs attention ('+ex.length+')</div>'+ex.map(x=>'<div class="row small" style="margin-top:8px;align-items:center;flex-wrap:wrap"><div style="flex:1 1 240px"><a href="#" data-person="'+esc(x.id)+'" style="color:var(--ink);font-weight:700">'+esc(x.name)+'</a> <span class="muted">· '+esc(x.what)+'</span></div>'+(x.action==='passInterview'?'<button class="btn primary mini" type="button" data-pass-interview="'+esc(x.id)+'">Pass interview</button>':'')+'</div>').join('')+'</div>':'';
+    $('lExceptions').innerHTML=ex.length?'<div class="next" style="border-radius:14px;padding:12px 14px"><div class="eyebrow">Needs attention ('+ex.length+')</div>'+ex.map(x=>'<div class="row small" style="margin-top:8px;align-items:center;flex-wrap:wrap"><div style="flex:1 1 240px"><a href="#" data-person="'+esc(x.id)+'" style="color:var(--ink);font-weight:700">'+esc(x.name)+'</a> <span class="muted">· '+esc(x.what)+'</span></div>'+(x.action==='passInterview'&&!boardCopy?'<button class="btn primary mini" type="button" data-pass-interview="'+esc(x.id)+'">Pass interview</button>':'')+'</div>').join('')+'</div>':'';
     document.querySelectorAll('#lExceptions [data-pass-interview]').forEach(b=>b.onclick=()=>approveInterview_(b.dataset.passInterview,b));
     $('lViewBoard').className='btn mini '+(leaderView==='board'?'secondary':'ghost'); $('lViewTable').className='btn mini '+(leaderView==='table'?'secondary':'ghost'); $('lViewStuck').className='btn mini '+(leaderView==='stuck'?'secondary':'ghost');
     $('lBoard').classList.toggle('hidden',leaderView!=='board'); $('lTable').classList.toggle('hidden',leaderView!=='table'); $('lStuck').classList.toggle('hidden',leaderView!=='stuck');
-    if(leaderView==='stuck'){ renderStuck_(cards); document.querySelectorAll('#lExceptions [data-person]').forEach(a=>a.onclick=e=>{ e.preventDefault(); openPerson(a.dataset.person); }); applyTeamReadOnly_(); return; }
-    if(leaderView==='table'){ renderTable(cards); document.querySelectorAll('#lExceptions [data-person]').forEach(a=>a.onclick=e=>{ e.preventDefault(); openPerson(a.dataset.person); }); applyTeamReadOnly_(); return; }
+    if(leaderView==='stuck'){ renderStuck_(cards); document.querySelectorAll('#lExceptions [data-person]').forEach(a=>a.onclick=e=>{ e.preventDefault(); openBoardPerson_(a.dataset.person); }); applyTeamReadOnly_(); return; }
+    if(leaderView==='table'){ renderTable(cards); document.querySelectorAll('#lExceptions [data-person]').forEach(a=>a.onclick=e=>{ e.preventDefault(); openBoardPerson_(a.dataset.person); }); applyTeamReadOnly_(); return; }
     const groups={}; cards.forEach(c=>{ (groups[c.stage||'(no stage)']=groups[c.stage||'(no stage)']||[]).push(c); });
     const order=(board.stages||[]).concat(['(no stage)']);
     $('lBoard').innerHTML=order.filter(s=>groups[s]).map(s=>'<div class="phase"><h3>'+esc(s)+' · '+groups[s].length+'</h3>'+groups[s].map(c=>'<a href="#" class="step" data-person="'+esc(c.id)+'" style="text-decoration:none;color:inherit"><div class="t"><b>'+esc(c.name)+(c.active?'':' <span class="muted">(inactive)</span>')+'</b><small>'+esc(c.agency||'no agency')+' · '+(c.days!=null?c.days+' days':'')+(c.mentor?' · mentor '+esc(c.mentor):'')+' · IQ '+esc(c.iq)+(c.pv?' · '+fmt(c.pv)+' PV this month':'')+(c.pending?' · <span style="color:var(--blue)">'+c.pending+' to verify</span>':'')+'</small></div></a>').join('')+'</div>').join('');
-    document.querySelectorAll('[data-person]').forEach(a=>a.onclick=e=>{ e.preventDefault(); openPerson(a.dataset.person); }); applyTeamReadOnly_(); }
+    document.querySelectorAll('[data-person]').forEach(a=>a.onclick=e=>{ e.preventDefault(); openBoardPerson_(a.dataset.person); }); applyTeamReadOnly_(); }
   /* Who has gone quiet. idle = days since the person's last step, evidence or tap (server,
    * leaderBoardFor_). Nothing on record yet: measured from stage start, so a new person is not
    * flagged on day one. Settled stages are left out on purpose. */
@@ -4444,14 +4471,14 @@ function titleHtml(it){ if(guideIndex[it.id])return '<a href="#" data-guide="'+e
       .filter(x=>x.d!=null&&x.d>=STUCK_DAYS).sort((a,b)=>b.d-a.d);
     $('lStuck').innerHTML='<p class="muted small">No step, evidence or tap for '+STUCK_DAYS+'+ days. Longest quiet first.</p>'
       +(rows.length?rows.map(x=>'<a href="#" class="step" data-person="'+esc(x.c.id)+'" style="text-decoration:none;color:inherit"><div class="t"><b>'+esc(x.c.name)+'</b><small>'+esc(x.c.stage||'(no stage)')+' · '+x.d+' days '+(x.never?'since stage start (nothing recorded)':'quiet')+(x.c.mentor?' · mentor '+esc(x.c.mentor):'')+(x.c.pv?' · '+fmt(x.c.pv)+' PV this month':' · no PV this month')+'</small></div></a>').join(''):'<p class="muted">Nobody has gone quiet.</p>');
-    document.querySelectorAll('#lStuck [data-person]').forEach(a=>a.onclick=e=>{ e.preventDefault(); openPerson(a.dataset.person); });
+    document.querySelectorAll('#lStuck [data-person]').forEach(a=>a.onclick=e=>{ e.preventDefault(); openBoardPerson_(a.dataset.person); });
   }
   async function approveInterview_(pid,btn){
     const x=((board&&board.exceptions)||[]).find(e=>e.id===pid&&e.action==='passInterview');
     if(!x){ alert('This interview is no longer waiting for a decision.'); return; }
     if(!confirm('Pass '+x.name+'’s interview and move them to '+x.to+'?'))return;
     btn.disabled=true; const old=btn.textContent; btn.textContent='Saving…';
-    try{ await run('passInterview',token,pid); board=null; await renderLeaders(); }
+    try{ await run('passInterview',token,pid); board=null; irDrop_('board'); await renderLeaders(); }
     catch(e){ alert(e.message); btn.disabled=false; btn.textContent=old; }
   }
   async function openPerson(pid){ teamTab='person'; renderTeam(); $('pName').textContent='Loading…'; try{ person=await run('getPerson',token,pid); }catch(e){ $('pName').textContent=e.message; return; } renderPerson(); }
@@ -4463,10 +4490,10 @@ function titleHtml(it){ if(guideIndex[it.id])return '<a href="#" data-guide="'+e
     $('pSubs').innerHTML=person.submissions.length?person.submissions.map(s=>'<div class="step"><div class="t"><b>'+esc(s.stepId)+' · '+esc(s.status)+'</b><small>'+esc(s.at)+(s.verifier?' · '+esc(s.verifier):'')+(s.reason?' · '+esc(s.reason):'')+'</small>'+(s.evidence?'<small>'+evidenceHtml(s.evidence)+'</small>':'')+'</div></div>').join(''):'<p class="muted small">None yet.</p>';
     $('pLog').innerHTML=person.log.length?person.log.map(l=>'<div class="step"><div class="t"><b>'+esc(l.from||'—')+' → '+esc(l.to)+'</b><small>'+esc(l.at)+' · '+esc(l.by)+(l.reason?' · '+esc(l.reason):'')+'</small></div></div>').join(''):'<p class="muted small">No changes recorded.</p>';
     $('pApplications').innerHTML=appCards(person.applications,p.id); wireProofButtons();
-    $('pBack').onclick=()=>{ teamTab='leaders'; board=null; renderTeam(); };
+    $('pBack').onclick=()=>{ teamTab='leaders'; board=null; irDrop_('board'); renderTeam(); };
     $('pAsView').onclick=async()=>{ await openViewAs(); await enterViewAs(p.id); };
-    $('pSetStage').onclick=async()=>{ const ns=$('pNewStage').value, r=$('pReason').value.trim(); if(!ns||!r){ msg($('pMsg'),'Choose a stage and give a reason.','error'); return; } if(!confirm('Set '+p.name+' to '+ns+'?'))return; $('pSetStage').disabled=true; try{ person=await run('setStage',token,p.id,ns,r); board=null; renderPerson(); msg($('pMsg'),'Stage set to '+ns+'.','success'); }catch(e){ msg($('pMsg'),e.message,'error'); } finally{ $('pSetStage').disabled=false; } };
-    $('pSaveMentor').onclick=async()=>{ try{ person=await run('updatePerson',token,p.id,{'Mentor email':$('pMentor').value}); board=null; renderPerson(); msg($('pMsg'),'Mentor saved.','success'); }catch(e){ msg($('pMsg'),e.message,'error'); } };
+    $('pSetStage').onclick=async()=>{ const ns=$('pNewStage').value, r=$('pReason').value.trim(); if(!ns||!r){ msg($('pMsg'),'Choose a stage and give a reason.','error'); return; } if(!confirm('Set '+p.name+' to '+ns+'?'))return; $('pSetStage').disabled=true; try{ person=await run('setStage',token,p.id,ns,r); board=null; irDrop_('board'); renderPerson(); msg($('pMsg'),'Stage set to '+ns+'.','success'); }catch(e){ msg($('pMsg'),e.message,'error'); } finally{ $('pSetStage').disabled=false; } };
+    $('pSaveMentor').onclick=async()=>{ try{ person=await run('updatePerson',token,p.id,{'Mentor email':$('pMentor').value}); board=null; irDrop_('board'); renderPerson(); msg($('pMsg'),'Mentor saved.','success'); }catch(e){ msg($('pMsg'),e.message,'error'); } };
     renderAppraisal(p,j); applyTeamReadOnly_(); }
   /* E-Q2 has no stage move to carry it, so it is recorded here. Shown only to Li Wei, and only
    * once the step is actually open to the person - a locked step is not a decision waiting to be made. */
