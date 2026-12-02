@@ -44,6 +44,7 @@
     #oppDate{display:block;width:100%;min-width:0;max-width:100%;box-sizing:border-box;-webkit-appearance:none;appearance:none;text-align:left}
     #oppDate::-webkit-date-and-time-value{text-align:left;min-height:1.2em}
     #oppDate::-webkit-datetime-edit{padding:0}
+    #oppNotes{display:block;width:100%;min-width:0;max-width:100%;box-sizing:border-box;min-height:96px;margin:0;text-align:left}
 .learner-grid .field{min-width:0}.learner-grid .field label{line-height:1.3}.learner-grid input:not([type=checkbox]),.learner-grid select{display:block;margin:0;width:100%;min-width:0;max-width:100%;height:48px;min-height:48px;padding:0 14px;line-height:normal;box-sizing:border-box}.learner-grid input[type=date]{-webkit-appearance:none;appearance:none;text-align:left}.learner-grid input[type=date]::-webkit-date-and-time-value{text-align:left;min-height:1.2em}.learner-grid input[type=date]::-webkit-datetime-edit{padding:0}.learner-logo{display:block;height:56px;width:auto;max-width:100%;box-sizing:content-box;padding:8px 14px;margin:0 0 14px;background:#fff;border-radius:14px}
     .field{display:grid;gap:8px;margin-top:14px}.field label{font-weight:750;font-size:14px}
     .ipa-question{font-size:18px!important;font-weight:800!important;line-height:1.3}.ipa-subheading{font-size:14px!important;line-height:1.45}
@@ -678,11 +679,12 @@ body.bg-modal-open{ overflow: hidden; }
 
     <section class="card hidden" id="pipeOppAddCard">
       <h1 style="font-size:28px;margin-top:0">My Client</h1>
-      <p class="muted small">Fill in the four boxes. We check your own Notion list first, so you never add the same person twice. <b>*</b> = must fill in.</p>
+      <p class="muted small">Fill in the boxes. We check your own Notion list first, so you never add the same person twice. <b>*</b> = must fill in.</p>
       <div class="field"><label for="oppName">Client&rsquo;s Name<span class="req"> *</span></label><input id="oppName" type="text" autocomplete="off" placeholder="Mdm Tan"></div>
       <div class="field"><label for="oppDate">First Contact Date<span class="req"> *</span></label><input id="oppDate" type="date"></div>
       <div class="field"><label id="oppSourceLabel">Source of Contact<span class="req"> *</span></label><div class="row" id="oppSource" role="group" aria-labelledby="oppSourceLabel"></div></div>
       <div class="field"><label for="oppPhone">Whatsapp Number<span class="req"> *</span> <span class="muted small">(8 digits)</span></label><input id="oppPhone" type="tel" inputmode="tel" autocomplete="off" placeholder="9123 4567"></div>
+      <div class="field"><label for="oppNotes">Remark/Notes</label><textarea id="oppNotes" maxlength="1900" rows="4" autocomplete="off" placeholder="Optional"></textarea></div>
       <div class="row" style="margin-top:16px"><button class="btn primary block" id="oppSubmit" type="button">My Client</button></div>
       <div id="oppSlot" role="status" aria-live="polite" style="min-height:112px;margin-top:14px"></div>
       <div id="oppWaSlot" style="min-height:84px;margin-top:10px"></div>
@@ -1340,7 +1342,7 @@ body.bg-modal-open{ overflow: hidden; }
   /* Build stamp. iPhone Home Screen apps can keep an old copy of this page for minutes after a
    * publish, so each open compares itself with version.txt (never cached) and reloads once if it is
    * behind. The stamp is also shown under the page so a screenshot says which build it was. */
-  const BUILD='2026-12-01.2';
+  const BUILD='2026-12-02.1';
   (function selfUpdate_(){
     try{
       fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():null;}).then(function(v){
@@ -2795,23 +2797,24 @@ function titleHtml(it){ if(guideIndex[it.id])return '<a href="#" data-guide="'+e
     const today=(pipeData&&pipeData.today)||new Date(Date.now()+8*3600e3).toISOString().slice(0,10);
     if(!$('oppDate').value)$('oppDate').value=today; $('oppDate').max=today;
   }
+  function oppNoteMsg_(r,notes){ return (notes&&r&&r.noteSaved===false)?' The client is saved, but the note was not saved (no Remark/Notes box in your Notion list).':''; }
   $('oppSubmit').onclick=async()=>{
     if(viewAs||oppBusy)return;
     oppWaClear_();
-    const name=$('oppName').value.trim(), phone=$('oppPhone').value, date=$('oppDate').value, src=oppSrc;
+    const name=$('oppName').value.trim(), phone=$('oppPhone').value, date=$('oppDate').value, src=oppSrc, notes=$('oppNotes').value.trim().slice(0,1900);
     if(name.length<2){ oppShow('bad','Not saved','Type the client\u2019s name.'); return; }
     if(!date){ oppShow('bad','Not saved','Pick the first contact date.'); return; }
     if(OPP_SOURCES.indexOf(src)<0){ oppShow('bad','Not saved','Choose the source of contact.'); return; }
     if(!oppPhone8(phone)){ oppShow('bad','Not saved','Enter an 8-digit number'); return; }
     oppBusy=true; $('oppSubmit').disabled=true; $('oppSlot').innerHTML='<p class="muted small">Checking your list\u2026 this can take up to half a minute. Please wait.</p>';
     try{
-      const r=await run('addOpportunityByPhone',token,{name:name,phone:phone,source:src,date:date});
+      const r=await run('addOpportunityByPhone',token,{name:name,phone:phone,source:src,date:date,notes:notes});
       if(r&&r.saved===true&&r.status==='created'){
-        oppShow('new','Client added \u2713',r.opportunityAppeared===true?'Saved \u2713 Their opportunity was created automatically.':'Saved \u2713 The opportunity usually appears within a minute.');
-        oppWaShow_(r,name); $('oppName').value=''; $('oppPhone').value=''; oppTallyNoteSave(date,src);
+        oppShow('new','Client added \u2713',(r.opportunityAppeared===true?'Saved \u2713 Their opportunity was created automatically.':'Saved \u2713 The opportunity usually appears within a minute.')+oppNoteMsg_(r,notes));
+        oppWaShow_(r,name); $('oppName').value=''; $('oppPhone').value=''; $('oppNotes').value=''; oppTallyNoteSave(date,src);
       }else if(r&&r.saved===true&&r.status==='linked'){
-        oppShow('old','Added to '+(r.clientName||'your existing client')+' \u2713','Saved \u2713 This client was closed before, so a new opportunity was added to them.');
-        oppWaShow_(r,r.clientName||name); $('oppName').value=''; $('oppPhone').value=''; oppTallyNoteSave(date,src);
+        oppShow('old','Added to '+(r.clientName||'your existing client')+' \u2713','Saved \u2713 This client was closed before, so a new opportunity was added to them.'+oppNoteMsg_(r,notes));
+        oppWaShow_(r,r.clientName||name); $('oppName').value=''; $('oppPhone').value=''; $('oppNotes').value=''; oppTallyNoteSave(date,src);
       }else if(r&&r.status==='already_open'){
         oppShow('open','Already open in your own tracker','Not saved. This number already has an open opportunity in your own tracker. Nothing created.');
       }else if(r&&r.status==='refused'){
