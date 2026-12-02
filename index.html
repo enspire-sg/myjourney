@@ -687,7 +687,7 @@ body.bg-modal-open{ overflow: hidden; }
       <div class="field"><label id="oppSourceLabel">Source of Contact<span class="req"> *</span></label><div class="row" id="oppSource" role="group" aria-labelledby="oppSourceLabel"></div></div>
       <div class="field"><label for="oppPhone">Whatsapp Number<span class="req"> *</span> <span class="muted small">(8 digits)</span></label><input id="oppPhone" type="tel" inputmode="tel" autocomplete="off" placeholder="9123 4567"></div>
       <div class="field"><label for="oppNotes">Remark/Notes</label><textarea id="oppNotes" maxlength="1900" rows="4" autocomplete="off" placeholder="Optional"></textarea></div>
-      <div class="row" style="margin-top:16px"><button class="btn primary block" id="oppSubmit" type="button">My Client</button></div>
+      <div class="row" style="margin-top:16px"><button class="btn primary block" id="oppSubmit" type="button">Save my client</button></div>
       <div id="oppSlot" role="status" aria-live="polite" style="min-height:112px;margin-top:14px"></div>
       <div id="oppWaSlot" style="min-height:84px;margin-top:10px"></div>
       <div id="oppTally" role="status" aria-live="polite" style="min-height:104px;margin-top:12px"></div>
@@ -1344,7 +1344,7 @@ body.bg-modal-open{ overflow: hidden; }
   /* Build stamp. iPhone Home Screen apps can keep an old copy of this page for minutes after a
    * publish, so each open compares itself with version.txt (never cached) and reloads once if it is
    * behind. The stamp is also shown under the page so a screenshot says which build it was. */
-  const BUILD='2026-12-02.3';
+  const BUILD='2026-12-02.4';
   (function selfUpdate_(){
     try{
       fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():null;}).then(function(v){
