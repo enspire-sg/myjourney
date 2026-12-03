@@ -408,6 +408,7 @@ body.bg-modal-open{ overflow: hidden; }
   
     /* Team Performance: the period label reserves width so repeated arrow taps never move. */
     #teamPerformance{--tp-group:#253556;--tp-ipa:rgba(83,116,170,.13)}.tp-head{display:flex;align-items:flex-start;gap:12px}.tp-toggle{display:flex;gap:5px;flex-wrap:nowrap;margin-top:14px}.tp-toggle .srcchip{min-width:0;padding-left:11px;padding-right:11px;white-space:nowrap}.tp-pick{display:grid;grid-template-columns:44px minmax(0,1.25fr) 44px minmax(0,1.1fr);align-items:center;gap:8px;width:100%;min-height:44px;margin:14px 0 0}.tp-pick button{height:44px;min-width:0;border:0;border-radius:99px;background:#1a2849;color:var(--muted);font:inherit;font-size:14px;font-weight:800;padding:0 4px;cursor:pointer;white-space:nowrap;font-variant-numeric:tabular-nums}.tp-pick .tpq-arrow{font-size:14px}.tp-pick button.on{background:var(--gold);color:#1b1500}.tp-pick button:disabled{opacity:.32;cursor:default}.tp-total-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:12px}.tp-metric{min-width:0}.tp-metric span{display:block;color:var(--muted);font-size:12px}.tp-metric b{display:block;margin-top:3px;font-size:clamp(16px,4vw,24px);font-variant-numeric:tabular-nums;white-space:nowrap}.tp-trend-up{color:var(--green)}.tp-2k{margin-left:6px;padding:1px 8px;border-radius:99px;background:rgba(224,123,0,.18);color:#ffb04d;font-size:11px;font-weight:700;white-space:nowrap}.tp-trend-down{color:var(--red)}.tp-table-wrap{overflow-x:clip}.tp-table thead th{position:sticky;top:0;z-index:5;background:#16223a;box-shadow:0 1px 0 rgba(159,176,208,.3)}.tp-table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}.tp-table th,.tp-table td{padding:9px 7px;border-bottom:1px solid rgba(159,176,208,.16);text-align:right;white-space:nowrap}.tp-table th{color:var(--muted);font-size:12px}.tp-table th:first-child,.tp-table td:first-child{text-align:left}.tp-group td{background:var(--tp-group);color:var(--ink);font-weight:850}.tp-ipa{background:var(--tp-ipa)}.tp-person{border:0;background:transparent;color:var(--blue);font:inherit;font-weight:750;padding:0;cursor:pointer;text-align:left}.tp-low{background:rgba(245,193,79,.09)}.tp-summary{line-height:1.6}.tp-summary b{color:var(--ink)}.tp-foot{color:var(--muted);font-size:11px;line-height:1.5;margin:10px 0 0}.tp-back{border:0;background:transparent;color:var(--blue);padding:0;font:inherit;cursor:pointer}.tp-loading{min-height:120px;display:grid;place-items:center;color:var(--muted)}.tp-fresh{min-height:18px;margin:8px 4px 0;font-size:12px;line-height:18px;color:var(--muted)}.tp-fresh.warn{color:var(--amber,#f5c542)}
+    .ipa-sync-slot{display:flex;align-items:center;justify-content:space-between;gap:8px 10px;flex-wrap:wrap;min-height:44px;margin-top:10px;padding:8px 10px;border:1px solid var(--line);border-left-width:4px;border-radius:10px;background:#0b1628;font-size:13px;line-height:1.4}.ipa-sync-slot.ok{border-left-color:var(--green)}.ipa-sync-slot.warn{border-left-color:var(--amber,#f5c542)}.ipa-sync-slot.bad{border-left-color:var(--red)}.ipa-sync-slot .btn{flex:0 0 auto}
     .ir-fresh{min-height:18px;margin:6px 0 0;font-size:12px;line-height:18px;color:var(--muted)}.ir-fresh.warn{color:var(--amber,#f5c542)}
     @media(min-width:900px){.ir-fresh{font-size:13px}}.tp6-team{padding-bottom:8px}
 .tp6-head{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
@@ -1362,7 +1363,7 @@ body.bg-modal-open{ overflow: hidden; }
   /* Build stamp. iPhone Home Screen apps can keep an old copy of this page for minutes after a
    * publish, so each open compares itself with version.txt (never cached) and reloads once if it is
    * behind. The stamp is also shown under the page so a screenshot says which build it was. */
-  const BUILD='2026-12-03.3';
+  const BUILD='2026-12-03.4';
   (function selfUpdate_(){
     try{
       fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():null;}).then(function(v){
@@ -1380,11 +1381,11 @@ body.bg-modal-open{ overflow: hidden; }
     try{
       response=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},
         body:JSON.stringify({fn:fn,args:args}),redirect:'follow',credentials:'omit'});
-    }catch(e){ throw new Error('Could not reach My Journey. Check your connection and try again.'); }
+    }catch(e){ const ne=new Error('Could not reach My Journey. Check your connection and try again.'); ne.kind='network'; throw ne; }
     let payload;
     try{ payload=JSON.parse(await response.text()); }
-    catch(e){ throw new Error('My Journey returned an unreadable response.'); }
-    if(!response.ok||!payload||payload.ok!==true)throw new Error(String(payload&&payload.error||'Request failed.'));
+    catch(e){ const ue=new Error('My Journey returned an unreadable response.'); ue.kind='network'; throw ue; }
+    if(!response.ok||!payload||payload.ok!==true){ const se=new Error(String(payload&&payload.error||'Request failed.')); se.kind='server'; throw se; }
     return payload.result;
   }
   const TIMING_QUEUE_KEY='journey.save-timings.v1';
@@ -1769,7 +1770,7 @@ body.bg-modal-open{ overflow: hidden; }
       tlWalkOwn_=bundle.tlWalkthrough===true; applyOwcButtons_(bundle.owc); ownB2b_=bundle.b2bAccess===true; setB2b_(ownB2b_);
       if(planningAccess&&planningAccess.allowed&&planningAccess.reviewOnly){ team={duties:{planning:true},me:{name:planningAccess.name,scope:'all agencies'}}; teamTab='planning'; $('login').classList.add('hidden'); showPanel('team'); $('backToJourney').classList.add('hidden'); $('signOut').classList.remove('hidden'); msg($('loginMsg'),'',''); renderTeam(); return; }
       mentorNeedsOwn=bundle.mentorNeeds||[]; data=bundle.journey; ownData=data; actionData=bundle.actions||{items:[],pending:0}; ownActionData=actionData; viewAs=null; if(bundle.tier){ tierData=bundle.tier; tierKey='self'; } guideIndex=bundle.guideIndex||{}; $('asCard').classList.add('hidden'); $('backToJourney').classList.remove('hidden'); render(); $('login').classList.add('hidden'); if(!keepView)showPanel('journey'); $('quickActions').classList.remove('hidden'); $('signOut').classList.remove('hidden'); $('resBtn').classList.remove('hidden'); $('teamPerfBtn').classList.remove('hidden'); $('boothQuickBtn').classList.toggle('hidden',!(bundle.journey.links&&bundle.journey.links.booth)); ownPipelineTab=!!(bundle.tabs&&bundle.tabs.pipeline); ownPreviewTab=!!(bundle.tabs&&bundle.tabs.preview); ownIpoTab=!!(bundle.tabs&&bundle.tabs.ipaOverview); applyTabs(bundle.tabs); msg($('loginMsg'),'','');
-      warmBoothHandoff_().catch(()=>{});
+      warmBoothHandoff_().catch(()=>{}); ipaObKick_();
       if(!fromCache){ warmResourceList_(); ensureNoExpiry_(); refreshStaySignedInPrompt_(); loadTeam(); if(deepOpen_()==='ipaPerformance')openIpaPerformance_(); }
   }
   async function load(options){
@@ -3181,7 +3182,7 @@ function titleHtml(it){ if(guideIndex[it.id])return '<a href="#" data-guide="'+e
     $('ipaConnections').focus();
   }
   function renderIpaRecentShifts_(){
-    const all=(ipaPerformanceData&&ipaPerformanceData.recentShifts)||[],rows=all.filter(item=>!item.filed);
+    const all=(ipaPerformanceData&&ipaPerformanceData.recentShifts)||[],rows=all.filter(item=>!item.filed&&!ipaPendingHas_(item.date,item.shift));
     $('ipaRecentShifts').innerHTML=rows.length?rows.map((item,i)=>'<button type="button" class="ipa-recent-card'+(item.filed?' filed':'')+'" data-ipa-recent="'+i+'"><span><b>'+esc(ipaRecentLabel_(item.date))+' · '+esc(item.shift)+'</b><small>'+esc(item.location||'Location not recorded')+(item.boothIc?' · '+esc(item.boothIc):'')+'</small></span>'+(item.filed?'<span class="chip green">Filed ✓</span>':'<span class="chip gold">File</span>')+'</button>').join(''):(all.length?'<p class="muted small">All your recent shifts are filed ✓. Use “Not on this list” for a swap, extra or Follow-up.</p>':'<p class="muted small">No ended allocated shifts in the last 14 days. Use “Not on this list” for a swap, extra or Follow-up.</p>');
     $('ipaRecentShifts').querySelectorAll('[data-ipa-recent]').forEach(b=>b.onclick=()=>chooseIpaRecent_(rows[Number(b.dataset.ipaRecent)]));
   }
@@ -3268,7 +3269,7 @@ function titleHtml(it){ if(guideIndex[it.id])return '<a href="#" data-guide="'+e
     renderIpaAttribution_();
     const rows=ipaHistSort_(d.submissions||[]);
     let lastMonth='';
-    $('ipaHistory').innerHTML=rows.length?rows.map(x=>{
+    $('ipaHistory').innerHTML=ipaPendingHtml_()+(rows.length?rows.map(x=>{
       const fu=x.shift==='Follow-up',mk=ipaHistMonth_(x.date),
         head=mk.key!==lastMonth?(lastMonth=mk.key,'<div class="ipa-hist-month">'+esc(mk.label)+'</div>'):'',
         sync=x.sync==='Synced'?'<span class="chip green">In master form</span>'
@@ -3281,8 +3282,9 @@ function titleHtml(it){ if(guideIndex[it.id])return '<a href="#" data-guide="'+e
         +'<div class="ipa-hist-shift">'+esc(x.shiftLabel||x.shift)+'</div></div>'+chips+'</div>'
         +stats+where
         +'<div class="ipa-hist-focus"><b>Next focus:</b> '+esc(x.skill)+'<div class="ipa-hist-reflect">'+esc(x.reflection)+'</div></div>'
-        +'<div class="ipa-hist-foot"><button class="btn secondary mini" type="button" data-ipa-edit="'+esc(x.id)+'">Edit</button></div></div>';
-    }).join(''):'<p class="muted small">No IPA submissions yet.</p>';
+        +ipaSavedTagHtml_(x.id)+'<div class="ipa-hist-foot"><button class="btn secondary mini" type="button" data-ipa-edit="'+esc(x.id)+'">Edit</button></div></div>';
+    }).join(''):(ipaPendingHtml_()?'':'<p class="muted small">No IPA submissions yet.</p>'));
+    $('ipaHistory').querySelectorAll('[data-ipa-fix]').forEach(b=>b.onclick=()=>ipaObEdit_(b.dataset.ipaFix));
     $('ipaHistory').querySelectorAll('[data-ipa-edit]').forEach(b=>b.onclick=()=>editIpaPerformance_(b.dataset.ipaEdit));
     setReadOnlyPreview_('ipaForm','input,select,textarea,button');
     setReadOnlyPreview_('ipaHistory','[data-ipa-edit]');
@@ -3399,25 +3401,149 @@ function titleHtml(it){ if(guideIndex[it.id])return '<a href="#" data-guide="'+e
   $('ipaQuickBtn').onclick=()=>openIpaPerformance_();
   $('boothQuickBtn').onclick=()=>{ track_('quick:booth'); openBooth_(); };
   $('ipaBack').onclick=()=>showPanel('journey');$('ipaRefresh').onclick=loadIpaPerformance_;$('ipaReportRefresh').onclick=loadIpaReport_;$('ipaCancel').onclick=()=>{resetIpaPerformanceForm_();msg($('ipaMsg'),'','');};
-  $('ipaForm').onsubmit=async e=>{
-    e.preventDefault();if(viewAs)return;if(ipaFromCache){
-      const sb=$('ipaSave');sb.disabled=true;msg($('ipaMsg'),'Refreshing your shifts…','info');
-      let ok=false;try{ok=await loadIpaPerformance_();}catch(x){ok=false;}
-      sb.disabled=false;
-      if(!ok||ipaFromCache){msg($('ipaMsg'),'Not saved — could not reach the server to refresh your shifts. Check your connection and tap Save again.','error');return;}
-      if(!ipaLoadSame_){msg($('ipaMsg'),'Your shifts were updated. Please check the form and tap Save again.','info');return;}
-    }validateIpaCounts_();if(showIpaValidationError_())return;
-    const btn=$('ipaSave'),savedLabel=ipaSavedShiftLabel_();btn.disabled=true;msg($('ipaMsg'),'Saving…','info');
-    irDrop_('ipaform');ipaFormSeq++;
+  /* IPA_OUTBOX_BEGIN
+   * Instant save with background sync (Li Wei, 3 Dec 2026). Tapping Save writes the entry to an outbox in THIS phone's
+   * localStorage (one outbox per signed-in email, never published), clears the form and shows the entry with a status tag.
+   * Entries are sent one at a time, in order. "Saved ✓" appears ONLY after the server confirms. A lost signal keeps the entry
+   * and retries by itself (timer with backoff, 'online', returning to the page, app open). A business rejection from the
+   * server is not retried: the person gets "Edit entry". Re-sending is safe because saveIpaPerformance is already idempotent
+   * on person|date|shift (the newest row wins; a repeat adds an identical row). The outbox survives sign-out on purpose and
+   * is only ever sent for the same signed-in email. View As never sends. */
+  const IPA_OB_PREFIX='journey.outbox.ipa.v1.', IPA_OB_BACKOFF_=[5000,15000,30000,60000], IPA_OB_TIMEOUT_=45000, IPA_OB_REJECT_KEEP_MS_=30*86400000;
+  let ipaObMem_={}, ipaObDraining_=false, ipaObTimer_=null, ipaObFails_=0, ipaObSending_='', ipaObWait_={}, ipaObAuth_=false, ipaSavedTags_={};
+  function ipaObEmail_(){
+    try{ const o=JSON.parse(localStorage.getItem(JOURNEY_CACHE_OWNER_KEY)||'null'); return (token&&o&&o.token===token&&o.email)?cacheEmail_(o.email):''; }catch(e){ return ''; }
+  }
+  function ipaObRead_(email){
+    if(!email)return [];
+    if(ipaObMem_[email])return ipaObMem_[email];
+    let list=[];
+    try{ const r=JSON.parse(localStorage.getItem(IPA_OB_PREFIX+encodeURIComponent(email))||'[]'); if(Array.isArray(r))list=r.filter(x=>x&&x.cid&&x.payload&&cacheEmail_(x.email)===email); }catch(e){}
+    ipaObMem_[email]=list; return list;
+  }
+  function ipaObWrite_(email,list){
+    ipaObMem_[email]=list;
+    try{ const key=IPA_OB_PREFIX+encodeURIComponent(email); if(list.length)localStorage.setItem(key,JSON.stringify(list)); else localStorage.removeItem(key); return true; }catch(e){ return false; }
+  }
+  function ipaObRemove_(email,cid){ ipaObWrite_(email,ipaObRead_(email).filter(x=>x.cid!==cid)); }
+  function ipaObActive_(){ const email=(!viewAs)?ipaObEmail_():''; return email?ipaObRead_(email):[]; }
+  function ipaPendingHas_(date,shift){ return ipaObActive_().some(x=>x.state!=='rejected'&&x.payload.date===date&&x.payload.shift===shift); }
+  function ipaObSend_(payload){
+    return new Promise((res,rej)=>{
+      const t=setTimeout(()=>{ const e=new Error('Timed out.'); e.kind='network'; rej(e); },IPA_OB_TIMEOUT_);
+      run('saveIpaPerformance',token,payload).then(v=>{ clearTimeout(t); res(v); },e=>{ clearTimeout(t); rej(e); });
+    });
+  }
+  /* retry = no signal / server busy (keep and try again); auth = sign-in lapsed (keep, send after sign-in); reject = the server said no. */
+  function ipaObClass_(e){
+    const m=String(e&&e.message||'');
+    if(e&&e.kind==='network')return 'retry';
+    if(/session expired|sign in to continue|sign in again/i.test(m))return 'auth';
+    if(/obtain lock|lock timeout|timed? ?out|try again|too many|temporar|busy|service invoked|server error|internal error|^request failed\.?$/i.test(m))return 'retry';
+    if(typeof navigator!=='undefined'&&navigator.onLine===false)return 'retry';
+    return 'reject';
+  }
+  function ipaObRender_(){ if(!viewAs&&$('ipaPerformance')&&!$('ipaPerformance').classList.contains('hidden'))renderIpaPerformance_(); }
+  function ipaObSchedule_(){
+    clearTimeout(ipaObTimer_);
+    const wait=IPA_OB_BACKOFF_[Math.min(ipaObFails_,IPA_OB_BACKOFF_.length-1)]; ipaObFails_++;
+    ipaObTimer_=setTimeout(()=>{ ipaObTimer_=null; ipaObDrain_(); },wait);
+  }
+  async function ipaObDrain_(){
+    if(ipaObDraining_||!token||viewAs)return;
+    const email=ipaObEmail_(); if(!email)return;
+    ipaObDraining_=true; clearTimeout(ipaObTimer_); ipaObTimer_=null;
+    let retry=false, auth=false;
     try{
-      ipaPerformanceData=await run('saveIpaPerformance',token,{date:$('ipaDate').value,shift:$('ipaShift').value,fallback:ipaFallbackMode,
-        location:$('ipaLocation').value,boothIcId:$('ipaBoothIc').value,entreIcId:$('ipaEntreIc').value,
-        connections:$('ipaConnections').value,leads:isIpaFollowUp_()?'0':$('ipaLeads').value,closings:$('ipaClosings').value,
-        skill:$('ipaSkill').value,reflection:$('ipaReflection').value});
-      irWrite_('ipaform',ipaPerformanceData);ipaReportData=null;resetIpaPerformanceForm_();renderIpaPerformance_();msg($('ipaMsg'),'Saved ✓ IPA stats for '+savedLabel,'success');
-      try{await refreshActionNeeded_();}catch(refreshErr){}
-    }catch(err){msg($('ipaMsg'),'Not saved — tap to retry.'+(err&&err.message?' '+err.message:''),'error');}finally{btn.disabled=false;}
+      for(;;){
+        if(!token||viewAs||ipaObEmail_()!==email)break;
+        const en=ipaObRead_(email).find(x=>x.state!=='rejected'); if(!en)break;
+        const myToken=token; ipaObSending_=en.cid; ipaObWait_[en.cid]=false; ipaObAuth_=false; ipaObRender_();
+        let res;
+        try{ res=await ipaObSend_(en.payload); }
+        catch(err){
+          ipaObSending_='';
+          if(token!==myToken)break;
+          const kind=ipaObClass_(err);
+          if(kind==='retry'){ ipaObWait_[en.cid]=true; retry=true; ipaObRender_(); break; }
+          if(kind==='auth'){ ipaObAuth_=true; auth=true; ipaObRender_(); break; }
+          ipaObWrite_(email,ipaObRead_(email).map(x=>x.cid===en.cid?Object.assign({},x,{state:'rejected',error:String(err&&err.message||'The server did not accept it.')}):x));
+          ipaObRender_(); continue;
+        }
+        ipaObSending_=''; ipaObFails_=0; delete ipaObWait_[en.cid];
+        ipaObRemove_(email,en.cid);
+        if(token===myToken&&!viewAs&&res&&Array.isArray(res.submissions)){
+          ipaFormSeq++; ipaPerformanceData=res; ipaFromCache=false; irWrite_('ipaform',res); ipaReportData=null;
+          const sub=res.submissions.find(x=>x.date===en.payload.date&&x.shift===en.payload.shift); if(sub)ipaSavedTags_[sub.id]=en.label;
+          ipaObRender_();
+          if($('ipaMsg')&&!$('ipaMsg').classList.contains('error')&&!ipaEditingId&&!ipaObActive_().some(x=>x.cid!==en.cid&&x.state!=='rejected'))msg($('ipaMsg'),'Saved ✓ IPA stats for '+en.label,'success');
+          try{ await refreshActionNeeded_(); }catch(refreshErr){}
+        }
+      }
+    } finally {
+      ipaObDraining_=false; ipaObSending_='';
+      if(retry)ipaObSchedule_();
+      else if(!auth&&token&&!viewAs&&ipaObEmail_()===email&&ipaObRead_(email).some(x=>x.state!=='rejected'))setTimeout(ipaObDrain_,0);
+    }
+  }
+  /* App open / sign-in / leaving View As: forget very old rejected entries, then send whatever is waiting. */
+  function ipaObKick_(){
+    const email=ipaObEmail_(); if(!email)return;
+    const now=Date.now(), list=ipaObRead_(email), keep=list.filter(x=>!(x.state==='rejected'&&now-Number(x.at||0)>IPA_OB_REJECT_KEEP_MS_));
+    if(keep.length!==list.length)ipaObWrite_(email,keep);
+    ipaObFails_=0; setTimeout(ipaObDrain_,0);
+  }
+  window.addEventListener('online',()=>{ ipaObFails_=0; ipaObDrain_(); });
+  document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible')ipaObDrain_(); });
+  function ipaPendingHtml_(){
+    const list=ipaObActive_(); if(!list.length)return '';
+    const d=ipaPerformanceData||{shifts:[]};
+    return list.map(en=>{
+      const p=en.payload, fu=p.shift==='Follow-up', rej=en.state==='rejected', sh=(d.shifts||[]).find(x=>x.value===p.shift),
+        tile=(n,l)=>'<div class="ipa-hist-stat"><b>'+esc(n)+'</b><span>'+esc(l)+'</span></div>';
+      let slot;
+      if(rej)slot='<div class="ipa-sync-slot bad" role="status"><span>Not saved: '+esc(en.error||'The server did not accept it.')+'</span><button class="btn secondary mini" type="button" data-ipa-fix="'+esc(en.cid)+'">Edit entry</button></div>';
+      else if(ipaObAuth_&&ipaObSending_!==en.cid)slot='<div class="ipa-sync-slot warn" role="status"><span>Sign in again to finish saving. Your entry is kept on this phone.</span></div>';
+      else if(ipaObWait_[en.cid]&&ipaObSending_!==en.cid)slot='<div class="ipa-sync-slot warn" role="status"><span>Waiting for signal, will save automatically</span></div>';
+      else slot='<div class="ipa-sync-slot" role="status"><span>Syncing…</span></div>';
+      return '<div class="ipa-hist-card ipa-pending" data-ipa-pending="'+esc(en.cid)+'"><div class="ipa-hist-top"><div><div class="ipa-hist-date">'+esc(ipaHistDay_(p.date))+'</div>'
+        +'<div class="ipa-hist-shift">'+esc((sh&&sh.label)||p.shift)+'</div></div></div>'
+        +'<div class="ipa-hist-stats">'+tile(p.connections,'connections')+(fu?'':tile(p.leads,'leads'))+tile(p.closings,fu?'follow up closings':'closings')+'</div>'
+        +'<div class="ipa-hist-focus"><b>Next focus:</b> '+esc(p.skill)+'<div class="ipa-hist-reflect">'+esc(p.reflection)+'</div></div>'+slot+'</div>';
+    }).join('');
+  }
+  function ipaSavedTagHtml_(id){ return ipaSavedTags_[id]?'<div class="ipa-sync-slot ok" role="status"><span>Saved ✓ IPA stats for '+esc(ipaSavedTags_[id])+'</span></div>':''; }
+  /* Edit entry: the server said no, so put the values back in the form and take the entry out of the outbox. */
+  function ipaObEdit_(cid){
+    const email=ipaObEmail_(); if(!email||viewAs)return;
+    const en=ipaObRead_(email).find(x=>x.cid===cid); if(!en)return;
+    const p=en.payload;
+    ipaObRemove_(email,cid);
+    resetIpaPerformanceForm_();
+    ipaEditingId=p.editingId||''; setIpaFallbackMode_(!!p.fallback);
+    $('ipaDate').value=p.date; $('ipaShift').value=p.shift; ipaAutoAttribution=false; applyIpaAttribution_();
+    $('ipaLocation').value=p.location||''; $('ipaBoothIc').value=p.boothIcId||''; $('ipaEntreIc').value=p.entreIcId||'';
+    $('ipaConnections').value=String(p.connections); $('ipaLeads').value=String(p.leads); $('ipaClosings').value=String(p.closings);
+    renderIpaSkills_(p.skill); $('ipaSkill').value=p.skill; $('ipaReflection').value=p.reflection;
+    if(ipaEditingId&&typeof setIpaEditingLock_==='function'){ setIpaEditingLock_(true); $('ipaSave').textContent='Save changes'; $('ipaCancel').classList.remove('hidden'); }
+    renderIpaPerformance_();
+    msg($('ipaMsg'),'Fix the entry, then tap Save again. Not saved: '+(en.error||'the server did not accept it'),'error');
+    $('ipaForm').scrollIntoView({behavior:'smooth',block:'start'});
+  }
+  $('ipaForm').onsubmit=async e=>{
+    e.preventDefault();if(viewAs)return;
+    validateIpaCounts_();if(showIpaValidationError_())return;
+    const email=ipaObEmail_();
+    if(!email){msg($('ipaMsg'),'Not saved — please reload My Journey and sign in again, then tap Save.','error');return;}
+    const payload={date:$('ipaDate').value,shift:$('ipaShift').value,fallback:ipaFallbackMode,location:$('ipaLocation').value,boothIcId:$('ipaBoothIc').value,entreIcId:$('ipaEntreIc').value,connections:$('ipaConnections').value,leads:isIpaFollowUp_()?'0':$('ipaLeads').value,closings:$('ipaClosings').value,skill:$('ipaSkill').value,reflection:$('ipaReflection').value};
+    const entry={cid:'ob'+Date.now().toString(36)+Math.random().toString(36).slice(2,8),at:Date.now(),email:email,personId:String(data&&data.person&&data.person.id||''),payload:payload,label:ipaSavedShiftLabel_(),state:'queued'};
+    const kept=ipaObWrite_(email,ipaObRead_(email).concat([entry]));
+    irDrop_('ipaform');ipaFormSeq++;ipaReportData=null;
+    resetIpaPerformanceForm_();renderIpaPerformance_();
+    msg($('ipaMsg'),kept?'Entry added under Your submissions. Syncing in the background, you can carry on.':'Entry added under Your submissions. Syncing now. Stay on this page until it says Saved ✓.','info');
+    ipaObDrain_();
   };
+  /* IPA_OUTBOX_END */
 
   /* ---- Device links -------------------------------------------------------------------
    * iOS deletes this app's storage after ~7 days (sandboxed googleusercontent.com iframe,
@@ -4306,7 +4432,7 @@ function titleHtml(it){ if(guideIndex[it.id])return '<a href="#" data-guide="'+e
                       ||(planningAccess&&planningAccess.allowed)
                       ||(applicationsAccess&&applicationsAccess.allowed)) };
   }
-  function exitViewAs(){ viewAs=null; syncHeaderButtons_(); if(!$('teamPerformance').classList.contains('hidden'))loadTeamPerformance_(); if(!$('ipaOverview').classList.contains('hidden'))loadIpoOverview_(); actionData=ownActionData; $('asCard').classList.add('hidden'); $('asPerson').value=''; applyTabs(ownTabs()); if(ownData){ data=ownData; render(); } else load(); }
+  function exitViewAs(){ viewAs=null; syncHeaderButtons_(); if(!$('teamPerformance').classList.contains('hidden'))loadTeamPerformance_(); if(!$('ipaOverview').classList.contains('hidden'))loadIpoOverview_(); actionData=ownActionData; $('asCard').classList.add('hidden'); $('asPerson').value=''; applyTabs(ownTabs()); if(ownData){ data=ownData; render(); } else load(); ipaObKick_(); }
   $('viewAsBtn').onclick=()=>openViewAs();
   $('asGo').onclick=()=>enterViewAs($('asPerson').value);
   $('asPerson').onchange=()=>enterViewAs($('asPerson').value);
