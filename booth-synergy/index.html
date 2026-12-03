@@ -954,7 +954,7 @@
       <select id="lWho" style="width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:9px;font-size:16px"></select>
       <div id="lGrid"></div>
       <label for="lWhy">Reason — recorded against your name</label>
-      <input id="lWhy" type="text" placeholder="Missed the deadline, agreed with Keson">
+      <input id="lWhy" type="text" placeholder="Missed the deadline, agreed with Amber">
       <p></p><button class="ghost" id="lSave">Save their booking</button>
       </details>
     </div>
@@ -980,12 +980,12 @@
 
   <div id="freshness" class="note warn" role="status" aria-live="polite">Opening Booth Shifts…</div>
   <div id="boot" class="spin">Loading…</div>
-  <div class="buildTag" id="buildTag">Shell 2026-12-01.1</div>
+  <div class="buildTag" id="buildTag">Shell 2026-12-03.1</div>
 </div>
 
 <script>
   const API_URL = 'https://script.google.com/macros/s/AKfycbyiA8xoLRbZkSuDycRHxJHqOEwtIsXdvoeXqZz6dMBvA1VASk30wpRmhG9jJWY3RJM1MA/exec?api=1';
-  const SHELL_VERSION = '2026-12-01.1';
+  const SHELL_VERSION = '2026-12-03.1';
   const CACHE_VERSION = 'booth-booking-v1';
   const CACHE_KEY = 'booth.cache.booking.v1';
   var SSO_HANDOFF = '', EXPECTED_PERSON_ID = '', EXPECTED_CACHE_IDENTITY = '';
@@ -1384,7 +1384,7 @@
           slot.className = 'shiftRemarkSlot';
           slot.style.visibility = selected ? 'visible' : 'hidden';
           var label = document.createElement('label');
-          label.textContent = 'Request for Booth IC (Keson may say no)';
+          label.textContent = 'Request for Booth IC (Amber may say no)';
           input = document.createElement('input');
           input.type = 'text'; input.maxLength = 80;
           input.placeholder = 'e.g. leaving early';
@@ -2236,7 +2236,7 @@
         slot.innerHTML = '';
         slot.appendChild(actionConfirmPanel(
           waived ? 'Undo the waiver for ' + name + '? They will be blocked from placement again.'
-                 : 'Waive the suspension for ' + name + ' this week? Keson will be able to place them. Their late-booking penalty and fine stay as they are.',
+                 : 'Waive the suspension for ' + name + ' this week? Amber will be able to place them. Their late-booking penalty and fine stay as they are.',
           waived ? 'Yes, undo' : 'Yes, waive',
           function (reason, failed) {
             var after_ = function (fresh) { renderAll(fresh); if (typeof loadWeekGrid === 'function') loadWeekGrid(); };
