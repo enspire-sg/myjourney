@@ -1362,7 +1362,7 @@ body.bg-modal-open{ overflow: hidden; }
   /* Build stamp. iPhone Home Screen apps can keep an old copy of this page for minutes after a
    * publish, so each open compares itself with version.txt (never cached) and reloads once if it is
    * behind. The stamp is also shown under the page so a screenshot says which build it was. */
-  const BUILD='2026-12-02.7';
+  const BUILD='2026-12-03.1';
   (function selfUpdate_(){
     try{
       fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():null;}).then(function(v){
@@ -3296,7 +3296,7 @@ function titleHtml(it){ if(guideIndex[it.id])return '<a href="#" data-guide="'+e
     $('ipaSave').textContent='Save changes';$('ipaCancel').classList.remove('hidden');msg($('ipaMsg'),'Editing '+x.date+' · '+x.shiftLabel+'.','info');
     $('ipaForm').scrollIntoView({behavior:'smooth',block:'start'});
   }
-  let ipaFormSeq=0, ipaFromCache=false;
+  let ipaFormSeq=0, ipaFromCache=false, ipaLoadSame_=false;
   async function loadIpaPerformance_(){
     const seq=++ipaFormSeq,cached=irRead_('ipaform',function(p){return Array.isArray(p.shifts)&&Array.isArray(p.submissions);});
     ipaFromCache=false;
@@ -3304,14 +3304,14 @@ function titleHtml(it){ if(guideIndex[it.id])return '<a href="#" data-guide="'+e
     else{$('ipaHistory').innerHTML='<p class="muted small">Loading&hellip;</p>';irFresh_('ipaFresh','');}
     try{const fresh=viewAs?await run('getIpaPerformanceAs',token,viewAs.id):await run('getIpaPerformance',token);
       if(seq!==ipaFormSeq)return;
-      const same=cached&&tpSame_(cached.payload,fresh);
+      const same=cached&&tpSame_(cached.payload,fresh);ipaLoadSame_=!!same;
       ipaPerformanceData=fresh;ipaFromCache=false;irWrite_('ipaform',fresh);ipaApplyDateRange_();
       if(!same)renderIpaPerformance_();
-      irFresh_('ipaFresh',irUpdated_(Date.now()));}
+      irFresh_('ipaFresh',irUpdated_(Date.now()));return true;}
     catch(e){
-      if(seq!==ipaFormSeq)return;
-      if(cached){irFresh_('ipaFresh',irFailed_(cached.savedAt),true);return;}
-      $('ipaHistory').innerHTML='<p class="message error">'+esc(e.message)+'</p>';}
+      if(seq!==ipaFormSeq)return false;
+      if(cached){irFresh_('ipaFresh',irFailed_(cached.savedAt),true);return false;}
+      $('ipaHistory').innerHTML='<p class="message error">'+esc(e.message)+'</p>';return false;}
   }
   function ipaFlagsHtml_(flags){return (flags||[]).length?'<div class="ipa-flags">'+flags.map(x=>'<span class="chip red">'+esc(x)+'</span>').join('')+'</div>':'';}
   function ipaPaxHtml_(pax){return '<div class="ipa-shift-list">'+((pax||[]).map(p=>'<div class="ipa-shift-row"><div class="ipa-shift-head"><b>'+esc(p.name)+'</b><span class="chip gold">'+esc(p.points)+' points</span></div>'+(p.allocationLabel?'<div class="muted small">'+esc(p.allocationLabel)+'</div>':'')+'<div class="muted small">'+esc(p.connections)+' connections → '+esc(p.leads)+' leads → '+esc(p.closings)+' closings</div></div>').join('')||'<p class="muted small">No in-scope pax submissions.</p>')+'</div>';}
@@ -3398,7 +3398,13 @@ function titleHtml(it){ if(guideIndex[it.id])return '<a href="#" data-guide="'+e
   $('boothQuickBtn').onclick=()=>{ track_('quick:booth'); openBooth_(); };
   $('ipaBack').onclick=()=>showPanel('journey');$('ipaRefresh').onclick=loadIpaPerformance_;$('ipaReportRefresh').onclick=loadIpaReport_;$('ipaCancel').onclick=()=>{resetIpaPerformanceForm_();msg($('ipaMsg'),'','');};
   $('ipaForm').onsubmit=async e=>{
-    e.preventDefault();if(viewAs)return;if(ipaFromCache){msg($('ipaMsg'),'Still loading your latest shifts - try again in a moment.','info');return;}validateIpaCounts_();if(showIpaValidationError_())return;
+    e.preventDefault();if(viewAs)return;if(ipaFromCache){
+      const sb=$('ipaSave');sb.disabled=true;msg($('ipaMsg'),'Refreshing your shifts…','info');
+      let ok=false;try{ok=await loadIpaPerformance_();}catch(x){ok=false;}
+      sb.disabled=false;
+      if(!ok||ipaFromCache){msg($('ipaMsg'),'Not saved — could not reach the server to refresh your shifts. Check your connection and tap Save again.','error');return;}
+      if(!ipaLoadSame_){msg($('ipaMsg'),'Your shifts were updated. Please check the form and tap Save again.','info');return;}
+    }validateIpaCounts_();if(showIpaValidationError_())return;
     const btn=$('ipaSave'),savedLabel=ipaSavedShiftLabel_();btn.disabled=true;msg($('ipaMsg'),'Saving…','info');
     irDrop_('ipaform');ipaFormSeq++;
     try{
