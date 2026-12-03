@@ -1362,7 +1362,7 @@ body.bg-modal-open{ overflow: hidden; }
   /* Build stamp. iPhone Home Screen apps can keep an old copy of this page for minutes after a
    * publish, so each open compares itself with version.txt (never cached) and reloads once if it is
    * behind. The stamp is also shown under the page so a screenshot says which build it was. */
-  const BUILD='2026-12-03.1';
+  const BUILD='2026-12-03.2';
   (function selfUpdate_(){
     try{
       fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():null;}).then(function(v){
@@ -2899,7 +2899,7 @@ function titleHtml(it){ if(guideIndex[it.id])return '<a href="#" data-guide="'+e
   function oppWaMessage_(client,me){ return 'Hi '+String(client||'').replace(/\s+/g,' ').trim()+', '+String(me||'').replace(/\s+/g,' ').trim()+' here!'; }
   function oppWaLink_(r,client){
     if(!r||r.saved!==true||(r.status!=='created'&&r.status!=='linked'))return '';
-    const num=oppPhone8(r.whatsappPhone), who=String(r.intrapreneurName||'').replace(/\s+/g,' ').trim(), name=String(client||'').replace(/\s+/g,' ').trim();
+    const num=oppPhone8(r.whatsappPhone), who=String(r.greetingName||'').replace(/\s+/g,' ').trim()||String(r.intrapreneurName||'').replace(/\s+/g,' ').trim().split(' ')[0], name=String(client||'').replace(/\s+/g,' ').trim().split(' ')[0];
     if(!num||!who||!name)return '';
     return 'https://wa.me/65'+num+'?text='+encodeURIComponent(oppWaMessage_(name,who)).replace(/[!'()*]/g,c=>'%'+c.charCodeAt(0).toString(16).toUpperCase());
   }
