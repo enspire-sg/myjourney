@@ -408,6 +408,7 @@ body.bg-modal-open{ overflow: hidden; }
   
     /* Team Performance: the period label reserves width so repeated arrow taps never move. */
     #teamPerformance{--tp-group:#253556;--tp-ipa:rgba(83,116,170,.13)}.tp-head{display:flex;align-items:flex-start;gap:12px}.tp-toggle{display:flex;gap:5px;flex-wrap:nowrap;margin-top:14px}.tp-toggle .srcchip{min-width:0;padding-left:11px;padding-right:11px;white-space:nowrap}.tp-pick{display:grid;grid-template-columns:44px minmax(0,1.25fr) 44px minmax(0,1.1fr);align-items:center;gap:8px;width:100%;min-height:44px;margin:14px 0 0}.tp-pick button{height:44px;min-width:0;border:0;border-radius:99px;background:#1a2849;color:var(--muted);font:inherit;font-size:14px;font-weight:800;padding:0 4px;cursor:pointer;white-space:nowrap;font-variant-numeric:tabular-nums}.tp-pick .tpq-arrow{font-size:14px}.tp-pick button.on{background:var(--gold);color:#1b1500}.tp-pick button:disabled{opacity:.32;cursor:default}.tp-total-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:12px}.tp-metric{min-width:0}.tp-metric span{display:block;color:var(--muted);font-size:12px}.tp-metric b{display:block;margin-top:3px;font-size:clamp(16px,4vw,24px);font-variant-numeric:tabular-nums;white-space:nowrap}.tp-trend-up{color:var(--green)}.tp-2k{margin-left:6px;padding:1px 8px;border-radius:99px;background:rgba(224,123,0,.18);color:#ffb04d;font-size:11px;font-weight:700;white-space:nowrap}.tp-trend-down{color:var(--red)}.tp-table-wrap{overflow-x:clip}.tp-table thead th{position:sticky;top:0;z-index:5;background:#16223a;box-shadow:0 1px 0 rgba(159,176,208,.3)}.tp-table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}.tp-table th,.tp-table td{padding:9px 7px;border-bottom:1px solid rgba(159,176,208,.16);text-align:right;white-space:nowrap}.tp-table th{color:var(--muted);font-size:12px}.tp-table th:first-child,.tp-table td:first-child{text-align:left}.tp-group td{background:var(--tp-group);color:var(--ink);font-weight:850}.tp-ipa{background:var(--tp-ipa)}.tp-person{border:0;background:transparent;color:var(--blue);font:inherit;font-weight:750;padding:0;cursor:pointer;text-align:left}.tp-low{background:rgba(245,193,79,.09)}.tp-summary{line-height:1.6}.tp-summary b{color:var(--ink)}.tp-foot{color:var(--muted);font-size:11px;line-height:1.5;margin:10px 0 0}.tp-back{border:0;background:transparent;color:var(--blue);padding:0;font:inherit;cursor:pointer}.tp-loading{min-height:120px;display:grid;place-items:center;color:var(--muted)}.tp-fresh{min-height:18px;margin:8px 4px 0;font-size:12px;line-height:18px;color:var(--muted)}.tp-fresh.warn{color:var(--amber,#f5c542)}
+    .fu-pending .ipa-sync-slot{margin-top:6px}.fu-pending{margin-bottom:8px}
     .ipa-sync-slot{display:flex;align-items:center;justify-content:space-between;gap:8px 10px;flex-wrap:wrap;min-height:44px;margin-top:10px;padding:8px 10px;border:1px solid var(--line);border-left-width:4px;border-radius:10px;background:#0b1628;font-size:13px;line-height:1.4}.ipa-sync-slot.ok{border-left-color:var(--green)}.ipa-sync-slot.warn{border-left-color:var(--amber,#f5c542)}.ipa-sync-slot.bad{border-left-color:var(--red)}.ipa-sync-slot .btn{flex:0 0 auto}
     .ir-fresh{min-height:18px;margin:6px 0 0;font-size:12px;line-height:18px;color:var(--muted)}.ir-fresh.warn{color:var(--amber,#f5c542)}
     @media(min-width:900px){.ir-fresh{font-size:13px}}.tp6-team{padding-bottom:8px}
@@ -737,6 +738,7 @@ body.bg-modal-open{ overflow: hidden; }
       <input class="fu-search" id="fuSearch" type="search" placeholder="&#128269; Search name&hellip;" aria-label="Search client name" autocomplete="off">
       <div id="fuBanner" style="min-height:0"></div>
       <div id="fuListSlot" role="status" aria-live="polite" style="min-height:48px;margin-top:6px"></div>
+      <div id="fuPending"></div>
       <div id="pipeOpps" style="margin-top:6px"></div>
       <div id="fuMoreWrap" style="min-height:88px;margin-top:10px"></div>
     </section>
@@ -1363,7 +1365,7 @@ body.bg-modal-open{ overflow: hidden; }
   /* Build stamp. iPhone Home Screen apps can keep an old copy of this page for minutes after a
    * publish, so each open compares itself with version.txt (never cached) and reloads once if it is
    * behind. The stamp is also shown under the page so a screenshot says which build it was. */
-  const BUILD='2026-12-03.4';
+  const BUILD='2026-12-03.5';
   (function selfUpdate_(){
     try{
       fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():null;}).then(function(v){
@@ -1770,7 +1772,7 @@ body.bg-modal-open{ overflow: hidden; }
       tlWalkOwn_=bundle.tlWalkthrough===true; applyOwcButtons_(bundle.owc); ownB2b_=bundle.b2bAccess===true; setB2b_(ownB2b_);
       if(planningAccess&&planningAccess.allowed&&planningAccess.reviewOnly){ team={duties:{planning:true},me:{name:planningAccess.name,scope:'all agencies'}}; teamTab='planning'; $('login').classList.add('hidden'); showPanel('team'); $('backToJourney').classList.add('hidden'); $('signOut').classList.remove('hidden'); msg($('loginMsg'),'',''); renderTeam(); return; }
       mentorNeedsOwn=bundle.mentorNeeds||[]; data=bundle.journey; ownData=data; actionData=bundle.actions||{items:[],pending:0}; ownActionData=actionData; viewAs=null; if(bundle.tier){ tierData=bundle.tier; tierKey='self'; } guideIndex=bundle.guideIndex||{}; $('asCard').classList.add('hidden'); $('backToJourney').classList.remove('hidden'); render(); $('login').classList.add('hidden'); if(!keepView)showPanel('journey'); $('quickActions').classList.remove('hidden'); $('signOut').classList.remove('hidden'); $('resBtn').classList.remove('hidden'); $('teamPerfBtn').classList.remove('hidden'); $('boothQuickBtn').classList.toggle('hidden',!(bundle.journey.links&&bundle.journey.links.booth)); ownPipelineTab=!!(bundle.tabs&&bundle.tabs.pipeline); ownPreviewTab=!!(bundle.tabs&&bundle.tabs.preview); ownIpoTab=!!(bundle.tabs&&bundle.tabs.ipaOverview); applyTabs(bundle.tabs); msg($('loginMsg'),'','');
-      warmBoothHandoff_().catch(()=>{}); ipaObKick_();
+      warmBoothHandoff_().catch(()=>{}); ipaObKick_(); pipeObKick_();
       if(!fromCache){ warmResourceList_(); ensureNoExpiry_(); refreshStaySignedInPrompt_(); loadTeam(); if(deepOpen_()==='ipaPerformance')openIpaPerformance_(); }
   }
   async function load(options){
@@ -2496,6 +2498,7 @@ function titleHtml(it){ if(guideIndex[it.id])return '<a href="#" data-guide="'+e
     if(pipeTab==='week'&&!weekData&&!weekLoading&&!weekError)loadWeek();
   }
   function renderPipeline(){
+    pipeObHide_();
     const d=pipeData||{};
     const label=[...document.querySelectorAll('[data-ptab="follow"]')][0];
     const n=fuData?fuData.items.length:0;
@@ -2626,6 +2629,7 @@ function titleHtml(it){ if(guideIndex[it.id])return '<a href="#" data-guide="'+e
   }
   function renderOpps(){
     const note=$('pipeOppsNote'), box=$('pipeOpps');
+    pipeObHide_(); pipeObRender_();
     if(viewAs||(pipeData&&pipeData.preview)){ note.textContent='Read-only preview. Open clients are only shown to their owner.'; box.innerHTML=''; $('fuTiles').innerHTML=''; $('fuMoreWrap').innerHTML=''; $('fuBanner').innerHTML=''; $('fuHead').textContent='Follow up'; return; }
     if(fuLoading){ note.textContent='Loading your open clients\u2026'; box.innerHTML=''; return; }
     if(fuError){ note.textContent=''; box.innerHTML=''; fuSlotShow('fuListSlot','bad','Not loaded',fuError,()=>{ $('fuListSlot').innerHTML=''; fuData=null; loadFollow(); }); return; }
@@ -2765,37 +2769,155 @@ function titleHtml(it){ if(guideIndex[it.id])return '<a href="#" data-guide="'+e
   [...document.querySelectorAll('[data-ptab]')].forEach(b=>{
     b.onclick=()=>{ pipeTab=b.dataset.ptab; pipeOpp=null; pipeShow(); if(pipeTab==='follow'&&fuFromCache&&!fuLoading&&!fuBusy&&!viewAs)loadFollow(); window.scrollTo(0,0); }; });
   $('pipeFuBack').onclick=()=>{ if(fuBusy)return; pipeOpp=null; pipeShow(); window.scrollTo(0,0); };
-  async function saveStatus(){
-    if(viewAs||fuBusy||fuFromCache||!pipeOpp||pipeOutcome===null)return;
+  /* PIPE_OUTBOX_BEGIN
+   * Instant save with background sync for Follow up > Status (setOpportunityStatus), 3 Dec 2026. Same pattern as the IPA outbox above
+   * (it reuses ipaObEmail_ and ipaObClass_). Save writes the entry to this phone's localStorage outbox (one per signed-in email)
+   * BEFORE any network call, the client leaves the list at once with a "Syncing..." tag, and entries are sent one at a time, in order.
+   * "Saved ✓" appears ONLY after the server says status ok and saved===true. status unchanged / closed = already done (a resend after
+   * a lost reply is safe: same outcome and date on the same client). No signal / busy = keep and retry by itself (5s,15s,30s,60s, then
+   * every 60s, plus online, returning to the page, app open) with no Retry button. A refusal = "Not saved: <reason>" + Edit entry, never
+   * auto-retried. View As never saves or sends. A queued client is never put back into a refreshed list. */
+  const PIPE_OB_PREFIX='journey.outbox.pipe.v1.', PIPE_OB_BACKOFF_=[5000,15000,30000,60000], PIPE_OB_TIMEOUT_=45000, PIPE_OB_REJECT_KEEP_MS_=30*86400000;
+  let pipeObMem_={}, pipeObDraining_=false, pipeObTimer_=null, pipeObFails_=0, pipeObSending_='', pipeObWait_={}, pipeObAuth_=false;
+  function pipeObRead_(email){
+    if(!email)return [];
+    if(pipeObMem_[email])return pipeObMem_[email];
+    let list=[];
+    try{ const r=JSON.parse(localStorage.getItem(PIPE_OB_PREFIX+encodeURIComponent(email))||'[]'); if(Array.isArray(r))list=r.filter(x=>x&&x.cid&&x.payload&&x.oppId&&cacheEmail_(x.email)===email); }catch(e){}
+    pipeObMem_[email]=list; return list;
+  }
+  function pipeObWrite_(email,list){
+    pipeObMem_[email]=list;
+    try{ const key=PIPE_OB_PREFIX+encodeURIComponent(email); if(list.length)localStorage.setItem(key,JSON.stringify(list)); else localStorage.removeItem(key); return true; }catch(e){ return false; }
+  }
+  function pipeObRemove_(email,cid){ pipeObWrite_(email,pipeObRead_(email).filter(x=>x.cid!==cid)); }
+  function pipeObActive_(){ const email=(!viewAs)?ipaObEmail_():''; return email?pipeObRead_(email):[]; }
+  function pipeObSend_(payload){
+    return new Promise((res,rej)=>{
+      const t=setTimeout(()=>{ const e=new Error('Timed out.'); e.kind='network'; rej(e); },PIPE_OB_TIMEOUT_);
+      run('setOpportunityStatus',token,payload).then(v=>{ clearTimeout(t); res(v); },e=>{ clearTimeout(t); rej(e); });
+    });
+  }
+  function pipeObSchedule_(){
+    clearTimeout(pipeObTimer_);
+    const wait=PIPE_OB_BACKOFF_[Math.min(pipeObFails_,PIPE_OB_BACKOFF_.length-1)]; pipeObFails_++;
+    pipeObTimer_=setTimeout(()=>{ pipeObTimer_=null; pipeObDrain_(); },wait);
+  }
+  /* Queued (not rejected) clients are not in the open list: a refresh that still has them must not bring them back. */
+  function pipeObHide_(){
+    if(!fuData||!Array.isArray(fuData.items))return;
+    const q={}; pipeObActive_().forEach(x=>{ q[x.oppId]=1; });
+    const keep=fuData.items.filter(o=>!q[o.id]);
+    if(keep.length!==fuData.items.length){ fuData.items=keep; fuDirty=true; }
+  }
+  function pipeObRender_(){
+    const box=$('fuPending'); if(!box)return;
+    box.innerHTML=pipePendingHtml_();
+    [...box.querySelectorAll('[data-pipe-fix]')].forEach(b=>{ b.onclick=()=>pipeObEdit_(b.getAttribute('data-pipe-fix')); });
+  }
+  function pipePendingHtml_(){
+    const list=pipeObActive_(); if(!list.length)return '';
+    return list.map(en=>{
+      const rej=en.state==='rejected', p=en.payload; let slot;
+      if(rej)slot='<div class="ipa-sync-slot bad" role="status"><span>Not saved: '+esc(en.error||'The server did not accept it.')+'</span><button class="btn secondary mini" type="button" data-pipe-fix="'+esc(en.cid)+'">Edit entry</button></div>';
+      else if(pipeObAuth_&&pipeObSending_!==en.cid)slot='<div class="ipa-sync-slot warn" role="status"><span>Sign in again to finish saving. Your entry is kept on this phone.</span></div>';
+      else if(pipeObWait_[en.cid]&&pipeObSending_!==en.cid)slot='<div class="ipa-sync-slot warn" role="status"><span>Waiting for signal, will save automatically</span></div>';
+      else slot='<div class="ipa-sync-slot" role="status"><span>Syncing…</span></div>';
+      return '<div class="fu-card fu-pending" data-pipe-pending="'+esc(en.cid)+'"><div class="fu-top"><b class="fu-name">'+esc(en.client)+'</b><span class="fu-when">'+esc(fuLabel(p.outcome))+'</span></div>'+slot+'</div>';
+    }).join('');
+  }
+  async function pipeObDrain_(){
+    if(pipeObDraining_||!token||viewAs)return;
+    const email=ipaObEmail_(); if(!email)return;
+    pipeObDraining_=true; clearTimeout(pipeObTimer_); pipeObTimer_=null;
+    let retry=false, auth=false, any=false;
+    try{
+      for(;;){
+        if(!token||viewAs||ipaObEmail_()!==email)break;
+        const en=pipeObRead_(email).find(x=>x.state!=='rejected'); if(!en)break;
+        const myToken=token; pipeObSending_=en.cid; pipeObWait_[en.cid]=false; pipeObAuth_=false; pipeObRender_();
+        let res;
+        try{ res=await pipeObSend_(en.payload); }
+        catch(err){
+          pipeObSending_='';
+          if(token!==myToken)break;
+          const kind=ipaObClass_(err);
+          if(kind==='retry'){ pipeObWait_[en.cid]=true; retry=true; pipeObRender_(); break; }
+          if(kind==='auth'){ pipeObAuth_=true; auth=true; pipeObRender_(); break; }
+          pipeObReject_(email,en,String(err&&err.message||'The server did not accept it.')); continue;
+        }
+        pipeObSending_=''; pipeObFails_=0; delete pipeObWait_[en.cid];
+        const still=pipeObRead_(email).some(x=>x.cid===en.cid);   /* false = a newer tap for this client replaced it while it was in flight */
+        if(res&&res.saved===true&&res.status==='ok'){
+          pipeObRemove_(email,en.cid); any=true;
+          if(still&&token===myToken&&!viewAs)fuSlotShow('fuListSlot','new','Saved \u2713 '+en.client,String(res.message||'').replace(/^Saved:\s*/,''));
+        }else if(res&&res.status==='unchanged'){
+          pipeObRemove_(email,en.cid); any=true;
+          if(still&&token===myToken&&!viewAs)fuSlotShow('fuListSlot','new','Saved \u2713 already up to date',en.client+'. Nothing needed changing.');
+        }else if(res&&res.status==='closed'){
+          pipeObRemove_(email,en.cid); any=true;
+          if(still&&token===myToken&&!viewAs)fuSlotShow('fuListSlot','bad','Not saved',String(res.message||'That client is already closed.'));
+        }else{
+          pipeObReject_(email,en,String((res&&res.message)||'No confirmation from the server.')); continue;
+        }
+        pipeObRender_();
+      }
+    } finally {
+      pipeObDraining_=false; pipeObSending_='';
+      if(any&&token&&!viewAs&&!pipeObRead_(email).some(x=>x.state!=='rejected')){ try{ refreshFollow(); }catch(e){} }
+      if(retry)pipeObSchedule_();
+      else if(!auth&&token&&!viewAs&&ipaObEmail_()===email&&pipeObRead_(email).some(x=>x.state!=='rejected'))setTimeout(pipeObDrain_,0);
+    }
+  }
+  function pipeObReject_(email,en,message){
+    pipeObWrite_(email,pipeObRead_(email).map(x=>x.cid===en.cid?Object.assign({},x,{state:'rejected',error:message}):x));
+    pipeObRender_();
+  }
+  /* App open / sign-in / leaving View As: forget very old rejected entries, then send whatever is waiting. */
+  function pipeObKick_(){
+    const email=ipaObEmail_(); if(!email)return;
+    const now=Date.now(), list=pipeObRead_(email), keep=list.filter(x=>!(x.state==='rejected'&&now-Number(x.at||0)>PIPE_OB_REJECT_KEEP_MS_));
+    if(keep.length!==list.length)pipeObWrite_(email,keep);
+    pipeObFails_=0; pipeObRender_(); setTimeout(pipeObDrain_,0);
+  }
+  window.addEventListener('online',()=>{ pipeObFails_=0; pipeObDrain_(); });
+  document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible')pipeObDrain_(); });
+  /* Edit entry: the server said no. Put the client's form back with the values, and take the entry out of the outbox. */
+  function pipeObEdit_(cid){
+    const email=ipaObEmail_(); if(!email||viewAs)return;
+    const en=pipeObRead_(email).find(x=>x.cid===cid); if(!en)return;
+    const p=en.payload;
+    pipeObRemove_(email,cid);
+    if(fuData&&Array.isArray(fuData.items)&&!fuData.items.some(o=>o.id===en.oppId))fuData.items.push(Object.assign({id:en.oppId,client:en.client},en.opp||{}));
+    pipeTab='follow'; openFollowUp(en.oppId);
+    if(!pipeOpp){ pipeObRender_(); return; }
+    pipeOutcome=p.outcome; pipeCourse=p.course||'';
+    $('pipeFuDate').value=p.date; $('pipeFuNext').value=p.next||''; $('pipeFuPv').value=p.pv||''; if(p.signUp)$('pipeFuSign').value=p.signUp;
+    renderOutcomes(); pipeObRender_();
+    fuSlotShow('fuSlot','bad','Not saved',String(en.error||'The server did not accept it.')+' Fix it, then tap Save again.');
+  }
+  function saveStatus(){
+    if(viewAs||fuFromCache||!pipeOpp||pipeOutcome===null)return;
     const opp=pipeOpp, chosen=pipeOutcome;
     if(chosen==='Signed'&&!(Number($('pipeFuPv').value)>0)){ fuSlotShow('fuSlot','bad','Not saved','Type the PV for the sign-up.'); return; }
     if(!$('pipeFuDate').value){ fuSlotShow('fuSlot','bad','Not saved','Pick the date you followed up.'); return; }
-    irDrop_('opps'); fuBusy=true; renderOutcomes(); $('fuSlot').innerHTML='<p class="muted small">Saving to your Notion\u2026</p>';
-    try{
-      const r=await run('setOpportunityStatus',token,{ oppId:opp.id, outcome:chosen, date:$('pipeFuDate').value,
-        next:chosen===''?$('pipeFuNext').value:'', pv:chosen==='Signed'?$('pipeFuPv').value:'',
-        signUp:chosen==='Signed'?$('pipeFuSign').value:'', course:chosen==='Signed'?pipeCourse:'' });
-      if(r&&r.saved===true&&r.status==='ok'){
-        // Only now, after Notion confirmed: update the list and go back to it.
-        const items=fuData.items;
-        if(chosen===''){ opp.last=$('pipeFuDate').value; opp.next=$('pipeFuNext').value||opp.next; }
-        else fuData.items=items.filter(o=>o.id!==opp.id);
-        fuDirty=true; pipeOpp=null; fuBusy=false; renderPipeline();
-        fuSlotShow('fuListSlot','new','Saved \u2713 '+opp.client,String(r.message||'').replace(/^Saved:\s*/,''));
-        window.scrollTo(0,0); refreshFollow();
-        return;
-      }
-      if(r&&r.status==='closed'){
-        fuData.items=fuData.items.filter(o=>o.id!==opp.id); fuDirty=true; pipeOpp=null; fuBusy=false; renderPipeline();
-        fuSlotShow('fuListSlot','bad','Not saved',String(r.message||'That client is already closed.'));
-        return;
-      }
-      if(r&&r.status==='unchanged'){ fuSlotShow('fuSlot','old','Nothing changed',String(r.message||'Already logged for that day.')); }
-      else{ fuSlotShow('fuSlot','bad','Not saved',String((r&&r.message)||'No confirmation from the server.')+' Nothing was changed.',saveStatus); }
-    }catch(e){ fuSlotShow('fuSlot','bad','Not saved',String(e&&e.message||e),saveStatus); }
-    finally{ fuBusy=false; if(pipeOpp)renderOutcomes(); }
+    const email=ipaObEmail_();
+    if(!email){ fuSlotShow('fuSlot','bad','Not saved','Please reload My Journey and sign in again, then tap Save.'); return; }
+    const payload={ oppId:opp.id, outcome:chosen, date:$('pipeFuDate').value, next:chosen===''?$('pipeFuNext').value:'', pv:chosen==='Signed'?$('pipeFuPv').value:'',
+      signUp:chosen==='Signed'?$('pipeFuSign').value:'', course:chosen==='Signed'?pipeCourse:'' };
+    const entry={cid:'pb'+Date.now().toString(36)+Math.random().toString(36).slice(2,8),at:Date.now(),email:email,oppId:opp.id,client:opp.client,
+      opp:{source:opp.source||'',lead:opp.lead||'',last:opp.last||'',next:opp.next||''},payload:payload,state:'queued'};
+    /* last tap wins: a queued (or rejected) entry for the same client is replaced by this one */
+    const kept=pipeObWrite_(email,pipeObRead_(email).filter(x=>x.oppId!==opp.id).concat([entry]));
+    irDrop_('opps');
+    fuData.items=fuData.items.filter(o=>o.id!==opp.id); fuDirty=true; pipeOpp=null; $('fuSlot').innerHTML='';
+    renderPipeline();
+    if(kept)$('fuListSlot').innerHTML=''; else fuSlotShow('fuListSlot','old','Syncing now','Stay on this page until it says Saved \u2713.');
+    window.scrollTo(0,0);
+    pipeObDrain_();
   }
   $('pipeFuSave').onclick=saveStatus;
+  /* PIPE_OUTBOX_END */
 
   /* My Client (modelled on the Notion MY CLIENT form). The server (VPS, your own Notion only) decides; this
    * page only ever says Saved after the server confirms saved:true. A NEW client writes only the client row:
@@ -4432,7 +4554,7 @@ function titleHtml(it){ if(guideIndex[it.id])return '<a href="#" data-guide="'+e
                       ||(planningAccess&&planningAccess.allowed)
                       ||(applicationsAccess&&applicationsAccess.allowed)) };
   }
-  function exitViewAs(){ viewAs=null; syncHeaderButtons_(); if(!$('teamPerformance').classList.contains('hidden'))loadTeamPerformance_(); if(!$('ipaOverview').classList.contains('hidden'))loadIpoOverview_(); actionData=ownActionData; $('asCard').classList.add('hidden'); $('asPerson').value=''; applyTabs(ownTabs()); if(ownData){ data=ownData; render(); } else load(); ipaObKick_(); }
+  function exitViewAs(){ viewAs=null; syncHeaderButtons_(); if(!$('teamPerformance').classList.contains('hidden'))loadTeamPerformance_(); if(!$('ipaOverview').classList.contains('hidden'))loadIpoOverview_(); actionData=ownActionData; $('asCard').classList.add('hidden'); $('asPerson').value=''; applyTabs(ownTabs()); if(ownData){ data=ownData; render(); } else load(); ipaObKick_(); pipeObKick_(); }
   $('viewAsBtn').onclick=()=>openViewAs();
   $('asGo').onclick=()=>enterViewAs($('asPerson').value);
   $('asPerson').onchange=()=>enterViewAs($('asPerson').value);
