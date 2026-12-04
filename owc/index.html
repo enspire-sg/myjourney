@@ -298,11 +298,20 @@ body.bg-modal-open{ overflow: hidden; }
 #bells .bg-cls-pairline > div{ min-width: 0; }
 #bells .bg-cls-pairline .bg-cls-dates{ margin-top: 0; font-weight: 700; }
 #bells .bg-cls-enrols{ display: flex; gap: 8px; margin-top: 10px; }
-#bells .bg-cls-enrols .bg-cls-enrol{ flex: 1 1 0; width: auto; margin: 0; min-width: 0; }
+#bells .bg-cls-enrols .bg-cls-enrol{ flex: 1 1 0; width: auto; margin: 0; min-width: 0; white-space: nowrap; font-size: .9rem; line-height: 44px; min-height: 44px; }
 #bells .bg-cls-row{ display: flex; gap: 10px; align-items: flex-start; margin: 8px 0; padding: 11px 10px; border: 2px solid #d5e0ec; border-radius: 14px; background: #f6f9fc; }
 #bells .bg-cls-row.on{ border-color: var(--bg-navy-2); background: #eaf3ff; }
 #bells .bg-cls-tick{ flex: 0 0 auto; display: grid; place-items: center; width: 44px; height: 44px; margin: -4px 0 0 -4px; }
-#bells .bg-cls-tick input{ width: 26px; height: 26px; accent-color: var(--bg-navy-2); }
+#bells .bg-cls-tick input{ -webkit-appearance: none; appearance: none; display: grid; place-content: center; width: 26px; height: 26px; margin: 0; padding: 0; border: 2px solid #7f95b0; border-radius: 8px; background: #fff; box-shadow: none; cursor: pointer; }
+#bells .bg-cls-tick input:checked{ background: var(--bg-navy-2); border-color: var(--bg-navy-2); }
+#bells .bg-cls-tick input:checked::after{ content: ''; width: 6px; height: 12px; margin-top: -2px; border: solid #fff; border-width: 0 3px 3px 0; transform: rotate(45deg); }
+#bells .bg-cls-tick input:focus-visible{ outline: 3px solid #f5c14f; outline-offset: 2px; border-color: var(--bg-navy-2); box-shadow: none; }
+#bells .bg-cls-order{ margin-top: 10px; font-size: .88rem; font-weight: 800; color: #1b7a42; }
+#bells .bg-cls-pairline .bg-slots{ margin-top: 1px; }
+#bells .bg-cls-pairline .bg-cls-dates{ font-size: .92rem; }
+#bells .bg-cls-more{ display: flex; align-items: center; justify-content: center; min-height: 56px; margin: 4px 0 0; }
+#bells .bg-cls-morebtn{ width: 100%; min-height: 46px; border: 2px solid var(--bg-navy-2); border-radius: 12px; background: #fff; color: var(--bg-navy-2); font: inherit; font-weight: 800; cursor: pointer; }
+#bells .bg-cls-morebtn:disabled{ cursor: default; }
 #bells .bg-cls-main{ flex: 1 1 auto; min-width: 0; }
 #bells .bg-cls-top{ display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
 #bells .bg-cls-top b{ color: var(--bg-navy-2); font-size: 1rem; }
@@ -727,11 +736,12 @@ Submit this page now. The form link appears on the next screen and unlocks once 
             <div id="bgClsHidden" class="bg-cls-hidden" aria-live="polite"></div>
             <div class="bg-cls-label">Month</div>
             <div id="bgClsMonths" class="bg-cls-months"></div>
-            <div class="bg-cls-label">Days</div>
-            <div id="bgClsDays" class="bg-cls-months"></div>
+            <div id="bgClsDayWrap"><div class="bg-cls-label">Days</div>
+            <div id="bgClsDays" class="bg-cls-months"></div></div>
             <div id="bgClsCount" class="bg-cls-count"></div>
             <div id="bgClsEnrolHint" class="bg-cls-hint">Tick classes to copy. Enrol opens Bells TMS (sign-in needed).</div>
             <div id="bgClsList"></div>
+            <div id="bgClsMoreSlot" class="bg-cls-more" style="display:none"><button id="bgClsMore" type="button" class="bg-cls-morebtn" style="visibility:hidden" tabindex="-1" disabled>Show more</button></div>
           </div>
           <div id="bgClsBar" class="bg-cls-bar">
             <button id="bgClsCopy" type="button" class="bg-cls-copy" disabled>Copy WhatsApp message (0 selected)</button>
@@ -950,7 +960,7 @@ Submit this page now. The form link appears on the next screen and unlocks once 
     // Fill in the existing Apps Script deployment ID only after the server door is deployed.
     // Keep ?api=1: it selects the explicit OWC allow-list rather than the normal HTML page.
     const API_URL='https://script.google.com/macros/s/AKfycbxjBxiXrKrA5gcOwgd0FFEexEdJ6UPXf0eIk9gpllk619K43v3tGcGAHr_msUqYTuIy/exec?api=1';
-    const BUILD='2026-12-04.2';
+    const BUILD='2026-12-04.3';
     (function selfUpdate_(){
       try{
         fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():null).then(value=>{
@@ -2189,7 +2199,7 @@ Submit this page now. The form link appears on the next screen and unlocks once 
     function egIsPairCourse(name) { return name === EG_PAIR.first.course || name === EG_PAIR.second.course; }
     // Weekend = the run's START date falls on Saturday or Sunday (plain date text, no time zone shifting).
     function egDayKind(iso) { const w = egWeekday(iso); return w === 'Saturday' || w === 'Sunday' ? 'weekend' : 'weekday'; }
-    // Pairs carry dayKind = 'weekend' | 'weekday' only when BOTH classes agree, else 'mixed'.
+    // Single-course view only: pairs are always same-weekday, so the pair view has no day filter.
     function egByDay(runs, day) {
       if (day !== 'weekday' && day !== 'weekend') return runs;
       return runs.filter(r => (r.dayKind || egDayKind(r.start)) === day);
@@ -2197,21 +2207,29 @@ Submit this page now. The form link appears on the next screen and unlocks once 
     function egDatePlain(iso) { const p = egParts(iso); return p ? p[2] + ' ' + EG_MONTHS[p[1] - 1] : String(iso || ''); }   // '2026-12-06' -> '6 Dec'
     function egDatesPlain(list) { return (list || []).map(egDatePlain).join(', '); }
     function egLastDate(dates) { let m = ''; (dates || []).forEach(d => { if (d > m) m = d; }); return m; }
-    // first/second = open runs (egOpenRuns output) of the two courses. Same venue, no shared date, both with slots,
-    // one pair per (venue, first start, second start), earliest finish first.
+    // Pair rule (Li Wei, 4 Dec 2026): one TTAI run + one MPC run, same venue, SAME WEEKDAY of the start date, and the
+    // second class starts 1..14 days AFTER the first class's last date (strictly after, so no shared dates). Either order.
+    // first/second = open runs (egOpenRuns output) of TTAI and MPC. Earliest second-class finish first.
+    const EG_PAIR_GAP_MAX = 14, EG_PAIR_PAGE = 5;
+    function egDayNum(iso) { const p = egParts(iso); return p ? Math.round(Date.UTC(p[0], p[1] - 1, p[2]) / 86400000) : NaN; }
+    function egGapDays(endIso, startIso) { return egDayNum(startIso) - egDayNum(endIso); }
     function egPairRuns(first, second) {
       const out = [], seen = {};
-      (first || []).forEach(a => (second || []).forEach(b => {
-        if (!a || !b || a.venue.code !== b.venue.code) return;
-        if (a.full || b.full || !(a.slots > 0) || !(b.slots > 0)) return;
-        if (a.dates.some(d => b.dates.indexOf(d) >= 0)) return;
-        const dk = a.venue.code + '|' + a.start + '|' + b.start;
+      const open = r => !!(r && r.venue && !r.full && r.slots > 0 && r.dates && r.dates.length);
+      const add = (x, xi, y, yi) => {
+        if (x.venue.code !== y.venue.code || egWeekday(x.start) !== egWeekday(y.start)) return;
+        const gap = egGapDays(egLastDate(x.dates), y.start);
+        if (!(gap >= 1 && gap <= EG_PAIR_GAP_MAX)) return;
+        const dk = x.key + '+' + y.key;          // distinct runs that start on the same day are separate pairs
         if (seen[dk]) return;
         seen[dk] = true;
-        const ka = egDayKind(a.start), kb = egDayKind(b.start);
-        out.push({ key: a.key + '+' + b.key, a, b, venue: a.venue, start: a.start < b.start ? a.start : b.start,
-          finish: egLastDate(a.dates) > egLastDate(b.dates) ? egLastDate(a.dates) : egLastDate(b.dates),
-          slots: Math.min(a.slots, b.slots), dayKind: ka === kb ? ka : 'mixed' });
+        out.push({ key: x.key + '+' + y.key, a: x, b: y, la: xi.label, lb: yi.label, ca: xi.course, cb: yi.course, venue: x.venue,
+          weekday: egWeekday(x.start), gap, start: x.start, finish: egLastDate(y.dates), slots: Math.min(x.slots, y.slots) });
+      };
+      (first || []).forEach(t => (second || []).forEach(m => {
+        if (!open(t) || !open(m)) return;
+        add(t, EG_PAIR.first, m, EG_PAIR.second);      // TTAI first, then MPC
+        add(m, EG_PAIR.second, t, EG_PAIR.first);      // MPC first, then TTAI
       }));
       out.sort((x, y) => x.finish < y.finish ? -1 : x.finish > y.finish ? 1 : (x.a.start < y.a.start ? -1 : x.a.start > y.a.start ? 1 : (x.b.start < y.b.start ? -1 : x.b.start > y.b.start ? 1 : (x.key < y.key ? -1 : 1))));
       return out;
@@ -2219,8 +2237,8 @@ Submit this page now. The form link appears on the next screen and unlocks once 
     function egPairs(data, todayIso) {
       return egPairRuns(egOpenRuns(data, EG_PAIR.first.course, todayIso), egOpenRuns(data, EG_PAIR.second.course, todayIso));
     }
-    function egPairSlotsText(p) { return EG_PAIR.first.label + ' ' + p.a.slots + ' / ' + EG_PAIR.second.label + ' ' + p.b.slots; }
-    // Same layout as egMessage; each option lists BOTH courses with every date. Slots only when 5 or fewer.
+    function egPairSlotsText(p) { return p.la + ' ' + p.a.slots + ' / ' + p.lb + ' ' + p.b.slots; }
+    // Same layout as egMessage; each option lists the FIRST class then the SECOND class with every date. Slots only when 5 or fewer.
     function egPairMessage(pairs) {
       const lines = ['Here\u2019s our updated classes for: \uD83D\uDC47\uD83C\uDFFB', '', '\u2728 *' + EG_PAIR.first.course + ' + ' + EG_PAIR.second.course + '* \u2728', ''];
       const times = [];
@@ -2228,8 +2246,8 @@ Submit this page now. The form link appears on the next screen and unlocks once 
       const shared = times.length > 0 && times.every(t => t === times[0]);
       (pairs || []).forEach((p, n) => {
         lines.push('*Option ' + String.fromCharCode(65 + n) + ' - ' + p.venue.name + '*');
-        [[EG_PAIR.first, p.a], [EG_PAIR.second, p.b]].forEach(x => {
-          lines.push(x[0].course + ' (' + egRunWeekday(x[1]) + '): ' + egDates(x[1].dates) + (x[1].slots <= 5 ? ' - ' + egSlotsText(x[1].slots) : ''));
+        [[p.ca, p.a], [p.cb, p.b]].forEach(x => {
+          lines.push(x[0] + ' (' + egRunWeekday(x[1]) + '): ' + egDates(x[1].dates) + (x[1].slots <= 5 ? ' - ' + egSlotsText(x[1].slots) : ''));
           if (!shared) lines.push('Time: ' + egTimeNorm(x[1].time));
         });
         lines.push('');
@@ -2241,13 +2259,13 @@ Submit this page now. The form link appears on the next screen and unlocks once 
     window.BellsClassesLogic_ = { egDate, egWeekday, egDates, egMonthKey, egMonths, egStamp, egStale_, egTodaySgt, egSlotsClass,
       egSlotsText, egEvery, egOpenRuns, egKm, egRankVenues, egHiddenText, egFirstOpenVenue, egEarliestMonth, egKmText, egGeocodeUrls, egGeocode, egGroups, egMessage, egRunWeekday,
       egClassTime, egTimeNorm, VENUES, CLASSES_BY_COURSE,
-      EG_PAIR, egIsPairCourse, egDayKind, egByDay, egDatePlain, egDatesPlain, egPairRuns, egPairs, egPairSlotsText, egPairMessage };
+      EG_PAIR, EG_PAIR_GAP_MAX, EG_PAIR_PAGE, egDayNum, egGapDays, egIsPairCourse, egDayKind, egByDay, egDatePlain, egDatesPlain, egLastDate, egPairRuns, egPairs, egPairSlotsText, egPairMessage };
     /* EG_CLASSES_LOGIC_END */
 
     /* EG_CLASSES_UI_BEGIN */
     const EG_SINGLE_HINT = 'Tick classes to copy. Enrol opens Bells TMS (sign-in needed).';
-    const EG_PAIR_HINT = 'Same venue, no clashing dates, earliest finish first. Weekday or Weekend: both classes on those days.';
-    const egState = { data: null, loading: false, failed: false, venue: 'all', month: 'all', view: 'all', day: 'all', dayPick: false, pick: true, monthPick: false, ticks: [], point: null,
+    const EG_PAIR_HINT = 'Same venue, same weekday. The 2nd class starts within 14 days after the 1st ends.';
+    const egState = { data: null, loading: false, failed: false, venue: 'all', month: 'all', view: 'all', day: 'all', dayPick: false, pick: true, monthPick: false, shown: 5, ticks: [], point: null,
       geoBusy: false, geoMsg: '', copyMsg: '', courseName: '' };
     const egEl = id => document.getElementById(id);
     const egEsc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -2280,7 +2298,7 @@ Submit this page now. The form link appears on the next screen and unlocks once 
       if (!course) { box.style.display = 'none'; return; }
       box.style.display = 'block';
       if (egState.courseName !== course.name) {
-        egState.courseName = course.name; egState.venue = 'all'; egState.month = 'all'; egState.view = 'all'; egState.day = 'all'; egState.dayPick = false; egState.pick = true; egState.monthPick = false; egState.ticks = []; egState.copyMsg = '';
+        egState.courseName = course.name; egState.venue = 'all'; egState.month = 'all'; egState.view = 'all'; egState.day = 'all'; egState.dayPick = false; egState.pick = true; egState.monthPick = false; egState.shown = EG_PAIR_PAGE; egState.ticks = []; egState.copyMsg = '';
       }
       const owc = egIsOwc();
       const ids = CLASSES_BY_COURSE[course.name] || [];
@@ -2317,10 +2335,10 @@ Submit this page now. The form link appears on the next screen and unlocks once 
       const all = pairView ? pairsAll : singles;
       egState.ticks = egState.ticks.filter(k => all.some(r => r.key === k));
       const rows = egRankVenues(all, egState.point);
-      const dayAll = egByDay(all, egState.day);
+      const dayAll = pairView ? all : egByDay(all, egState.day);
       // Auto-select (26 Nov 2026): only on load, course switch, search result, clear location. Never on every render.
       // With a Weekday/Weekend chip on, the venue picked is the first one that still has results.
-      if (egState.pick) { egState.pick = false; const first = rows.filter(r => r.count && dayAll.some(x => x.venue.code === r.code))[0]; egState.venue = first ? first.code : egFirstOpenVenue(rows); egState.monthPick = true; }
+      if (egState.pick) { egState.pick = false; egState.shown = EG_PAIR_PAGE; const first = rows.filter(r => r.count && dayAll.some(x => x.venue.code === r.code))[0]; egState.venue = first ? first.code : egFirstOpenVenue(rows); egState.monthPick = true; }
       if (egState.venue !== 'all' && !all.some(r => r.venue.code === egState.venue)) egState.venue = 'all';
       if (egState.dayPick) {                               // Weekday / Weekend tapped: stay on a venue and month that have results
         egState.dayPick = false; egState.monthPick = true;
@@ -2331,7 +2349,7 @@ Submit this page now. The form link appears on the next screen and unlocks once 
       }
       let runs = egState.venue === 'all' ? dayAll : dayAll.filter(r => r.venue.code === egState.venue);
       const months = egMonths(runs);
-      if (egState.monthPick) { egState.monthPick = false; egState.month = egEarliestMonth(runs); }
+      if (egState.monthPick) { egState.monthPick = false; egState.shown = EG_PAIR_PAGE; egState.month = egEarliestMonth(runs); }
       if (egState.month !== 'all' && !months.some(m => m.key === egState.month)) egState.month = 'all';
       if (egState.month !== 'all') runs = runs.filter(r => egMonthKey(r.start) === egState.month);
       if (egState.point && egState.venue === 'all') {
@@ -2339,6 +2357,9 @@ Submit this page now. The form link appears on the next screen and unlocks once 
         runs = runs.slice().sort((a, b) => (rank[a.venue.code] - rank[b.venue.code]) || (a.start < b.start ? -1 : 1));
       }
 
+      // Pair view shows 5 pairs, then a 'Show N more' button in a reserved slot (it never changes the filters).
+      const filteredN = runs.length;
+      if (pairView) runs = runs.slice(0, egState.shown);
       // Venues: ranked cards when a place was found, else plain chips (the fallback).
       let vh = '', hiddenTxt = '';
       if (egState.point) {
@@ -2370,24 +2391,25 @@ Submit this page now. The form link appears on the next screen and unlocks once 
       egShow('bgClsViewWrap', canPair);
       egHtml('bgClsViews', canPair ? '<button type="button" class="bg-filter-chip" data-cls-view="all" aria-pressed="' + !pairView + '">All</button>'
         + '<button type="button" class="bg-filter-chip" data-cls-view="pair" aria-pressed="' + pairView + '">' + EG_PAIR.first.label + ' + ' + EG_PAIR.second.label + '</button>' : '');
+      egShow('bgClsDayWrap', !pairView);
       egHtml('bgClsDays', [['weekday', 'Weekday'], ['weekend', 'Weekend']].map(d => '<button type="button" class="bg-filter-chip" data-cls-day="' + d[0] + '" aria-pressed="' + (egState.day === d[0]) + '">' + d[1] + '</button>').join(''));
       egSet('bgClsEnrolHint', pairView ? EG_PAIR_HINT : EG_SINGLE_HINT);
       egHtml('bgClsMonths', months.map(m => '<button type="button" class="bg-filter-chip" data-cls-month="' + egEsc(m.key) + '" aria-pressed="' + (egState.month === m.key) + '">' + egEsc(m.label) + '</button>').join(''));
-      egSet('bgClsCount', (egState.venue !== 'all' || egState.month !== 'all' || egState.day !== 'all')
-        ? 'Showing ' + runs.length + ' of ' + all.length + ' ' + (all.length === 1 ? unit[0] : unit[1]) + ' \u00b7 tap a chip again to see all'
+      egSet('bgClsCount', (egState.venue !== 'all' || egState.month !== 'all' || (!pairView && egState.day !== 'all'))
+        ? 'Showing ' + filteredN + ' of ' + all.length + ' ' + (all.length === 1 ? unit[0] : unit[1]) + ' \u00b7 tap a chip again to see all'
         : all.length + ' ' + (all.length === 1 ? unit[0] : unit[1]));
-      const emptyMsg = pairView ? 'No matching pairs for this choice. Try another day, venue or month.' : (all.length ? 'No open classes for this choice.' : 'No open classes right now. Check TMS.');
+      const emptyMsg = pairView ? 'No matching pairs for this choice. Try another venue or month.' : (all.length ? 'No open classes for this choice.' : 'No open classes right now. Check TMS.');
       const enrolA = (r) => '<a class="bg-cls-enrol" href="' + egEsc(TMS_BASE + '/partner-enroll/' + r.enroll_id) + '" target="_blank" rel="noopener">';
       egHtml('bgClsList', runs.length ? runs.map(r => {
         const on = egState.ticks.indexOf(r.key) >= 0;
         const tick = owc ? '' : '<label class="bg-cls-tick"><input type="checkbox" data-cls-tick="' + egEsc(r.key) + '"' + (on ? ' checked' : '') + ' aria-label="' + (pairView ? 'Select this pair' : 'Select this class') + '"></label>';
         if (pairView) {
-          const line = (c, x) => '<div class="bg-cls-pairline"><span class="bg-cls-tag">' + c.label + '</span><div><div class="bg-cls-meta">' + egEsc(egRunWeekday(x)) + 's</div><div class="bg-cls-dates">' + egEsc(egDatesPlain(x.dates)) + '</div></div></div>';
-          const enrol = owc ? '' : '<div class="bg-cls-enrols">' + enrolA(r.a) + 'Enrol ' + EG_PAIR.first.label + '</a>' + enrolA(r.b) + 'Enrol ' + EG_PAIR.second.label + '</a></div>';
+          const line = (label, x) => '<div class="bg-cls-pairline"><span class="bg-cls-tag">' + egEsc(label) + '</span><div><div class="bg-cls-dates">' + egEsc(egDatePlain(x.dates[0]) + ' to ' + egDatePlain(egLastDate(x.dates))) + '</div><div class="bg-slots ' + egSlotsClass(x.slots) + '">' + egSlotsText(x.slots) + '</div></div></div>';
+          const order = owc ? '' : '<div class="bg-cls-order">Enrol ' + egEsc(r.la) + ' then ' + egEsc(r.lb) + '</div>';
+          const enrol = owc ? '' : '<div class="bg-cls-enrols">' + enrolA(r.a) + 'Enrol ' + egEsc(r.la) + '</a>' + enrolA(r.b) + 'Enrol ' + egEsc(r.lb) + '</a></div>';
           return '<div class="bg-cls-row bg-cls-pair' + (on ? ' on' : '') + (owc ? ' owc' : '') + '">' + tick
-            + '<div class="bg-cls-main"><div class="bg-cls-top"><b>Both done by ' + egEsc(egDatePlain(r.finish)) + '</b><span class="bg-slots ' + egSlotsClass(r.slots) + '">' + egEsc(egPairSlotsText(r)) + '</span></div>'
-            + '<div class="bg-cls-meta">' + egEsc(r.venue.name) + '</div>'
-            + line(EG_PAIR.first, r.a) + line(EG_PAIR.second, r.b) + enrol + '</div></div>';
+            + '<div class="bg-cls-main"><div class="bg-cls-top"><b>' + egEsc(r.venue.name) + ' \u00b7 ' + egEsc(r.weekday) + 's</b></div>'
+            + line(r.la, r.a) + line(r.lb, r.b) + order + enrol + '</div></div>';
         }
         const enrol = owc ? '' : enrolA(r) + 'Enrol</a>';
         return '<div class="bg-cls-row' + (on ? ' on' : '') + (owc ? ' owc' : '') + '">' + tick
@@ -2396,6 +2418,10 @@ Submit this page now. The form link appears on the next screen and unlocks once 
           + '<div class="bg-cls-meta">' + egEsc(r.venue.name) + (r.session ? ' · ' + egEsc(r.time) : '') + ' · ' + r.dates.length + ' sessions</div>'
           + enrol + '</div></div>';
       }).join('') : '<div class="bg-cls-empty">' + emptyMsg + '</div>');
+      const left = pairView ? filteredN - runs.length : 0;
+      egShow('bgClsMoreSlot', pairView);
+      const more = egEl('bgClsMore');
+      if (more) { more.textContent = left > 0 ? 'Show ' + left + ' more' : 'Show more'; more.style.visibility = left > 0 ? 'visible' : 'hidden'; more.disabled = left <= 0; more.tabIndex = left > 0 ? 0 : -1; }
       renderClassesBar(all, course.name);
     }
 
@@ -2469,10 +2495,11 @@ Submit this page now. The form link appears on the next screen and unlocks once 
         const t = event.target && event.target.closest ? event.target : null;
         if (!t) return;
         let b;
-        if ((b = t.closest('[data-cls-venue]'))) { egState.venue = egState.venue === b.dataset.clsVenue ? 'all' : b.dataset.clsVenue; egState.monthPick = egState.venue !== 'all'; egState.copyMsg = ''; renderClasses(); }
-        else if ((b = t.closest('[data-cls-view]'))) { if (egState.view !== b.dataset.clsView) { egState.view = b.dataset.clsView; egState.ticks = []; egState.pick = true; egState.copyMsg = ''; renderClasses(); } }
+        if ((b = t.closest('[data-cls-venue]'))) { egState.venue = egState.venue === b.dataset.clsVenue ? 'all' : b.dataset.clsVenue; egState.monthPick = egState.venue !== 'all'; egState.shown = EG_PAIR_PAGE; egState.copyMsg = ''; renderClasses(); }
+        else if ((b = t.closest('[data-cls-view]'))) { if (egState.view !== b.dataset.clsView) { egState.view = b.dataset.clsView; egState.day = 'all'; egState.shown = EG_PAIR_PAGE; egState.ticks = []; egState.pick = true; egState.copyMsg = ''; renderClasses(); } }
         else if ((b = t.closest('[data-cls-day]'))) { egState.day = egState.day === b.dataset.clsDay ? 'all' : b.dataset.clsDay; egState.dayPick = true; egState.copyMsg = ''; renderClasses(); }
-        else if ((b = t.closest('[data-cls-month]'))) { egState.month = egState.month === b.dataset.clsMonth ? 'all' : b.dataset.clsMonth; egState.copyMsg = ''; renderClasses(); }
+        else if ((b = t.closest('[data-cls-month]'))) { egState.month = egState.month === b.dataset.clsMonth ? 'all' : b.dataset.clsMonth; egState.shown = EG_PAIR_PAGE; egState.copyMsg = ''; renderClasses(); }
+        else if (t.closest('#bgClsMore')) { egState.shown += EG_PAIR_PAGE; renderClasses(); }
         else if (t.closest('#bgClsCopy')) { egDoCopy(); }
         else if (t.closest('#bgClsClear')) { egState.ticks = []; egState.copyMsg = ''; renderClasses(); }
         else if (t.closest('#bgClsFind')) { egFind(); }
