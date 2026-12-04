@@ -1381,7 +1381,7 @@ body.bg-modal-open{ overflow: hidden; }
   /* Build stamp. iPhone Home Screen apps can keep an old copy of this page for minutes after a
    * publish, so each open compares itself with version.txt (never cached) and reloads once if it is
    * behind. The stamp is also shown under the page so a screenshot says which build it was. */
-  const BUILD='2026-12-04.3';
+  const BUILD='2026-12-04.4';
   (function selfUpdate_(){
     try{
       fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():null;}).then(function(v){
@@ -4990,7 +4990,7 @@ function titleHtml(it){ if(guideIndex[it.id])return '<a href="#" data-guide="'+e
         { label: 'Search TMS schedule', path: '/agb-courses' }
       ],
       'Claude AI (Zoom)': [
-        { label: 'View TMS schedule', path: '/course-details/247/tech-claude-ai-made-easy-for-professionals-online' }
+        { label: 'View TMS schedule', path: '/course-details/256/tech-claude-full-day-bundle' }
       ],
       'AI Agents & Automation': [
         { label: 'View TMS schedule', path: '/course-details/225/tech-ai-agents-and-automation-bootcamp' }
@@ -5274,7 +5274,7 @@ function titleHtml(it){ if(guideIndex[it.id])return '<a href="#" data-guide="'+e
       'Certificate in AI Essentials (Zoom)': [246],
       '3D Printing': [230],
       'Vibe Coding for Web & App Development': [249],
-      'Claude AI (Zoom)': [],
+      'Claude AI (Zoom)': [256],
       'AI Agents & Automation': [225],
       'Successful Livestreaming on Shopee': [253],
       'Communication & Coaching': [176],
