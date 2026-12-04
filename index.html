@@ -1381,7 +1381,7 @@ body.bg-modal-open{ overflow: hidden; }
   /* Build stamp. iPhone Home Screen apps can keep an old copy of this page for minutes after a
    * publish, so each open compares itself with version.txt (never cached) and reloads once if it is
    * behind. The stamp is also shown under the page so a screenshot says which build it was. */
-  const BUILD='2026-12-04.4';
+  const BUILD='2026-12-04.5';
   (function selfUpdate_(){
     try{
       fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():null;}).then(function(v){
@@ -5219,6 +5219,9 @@ function titleHtml(it){ if(guideIndex[it.id])return '<a href="#" data-guide="'+e
       els.techTag.style.display = needsTechCheck ? 'inline-block' : 'none';
       els.tiktokGuide.style.display = needsTechCheck ? 'block' : 'none';
       const hasCourseCheck = renderCourseCheck_(course);
+      els.laptopNote.innerHTML = String(course.delivery || '').trim().toLowerCase() === 'online'
+        ? '<b>Online class.</b> Learner needs their own laptop/computer with a webcam.'
+        : '<b>Bring a laptop.</b> No laptop? They can borrow one.';   // Online courses: own laptop + webcam, nothing to borrow
       els.laptopNote.style.display = (needsTechCheck && !hasCourseCheck) ? 'block' : 'none';   // Claude: own laptop required, none to borrow
       els.pwmGuide.style.display = String(course.category || '').startsWith('PWM') ? 'block' : 'none';
       els.tiktokWarning.style.display = 'none';
