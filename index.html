@@ -348,6 +348,7 @@ body.bg-modal-open{ overflow: hidden; }
 #bells .bg-cls-geomsg{ flex: 1; min-height: 36px; margin: 0; font-size: .85rem; font-weight: 600; color: var(--bg-navy); }
 #bells .bg-cls-venues, #bells .bg-cls-months{ display: flex; flex-wrap: wrap; gap: 7px; }
 #bells .bg-cls-months{ min-height: 44px; align-content: flex-start; }
+@media (max-width: 520px){ #bells #bgClsViews{ min-height: 88px; } }
 #bells .bg-cls-ranked{ display: grid; gap: 8px; width: 100%; margin-top: 4px; }
 #bells .bg-cls-venue{ position: relative; display: grid; gap: 2px; text-align: left; padding: 10px 12px; border: 2px solid #d5e0ec; border-radius: 14px; background: #f6f9fc; font: inherit; font-size: .88rem; color: var(--bg-ink); }
 #bells .bg-cls-venue b{ color: var(--bg-navy-2); font-size: .95rem; padding-right: 74px; }
@@ -1407,7 +1408,7 @@ body.bg-modal-open{ overflow: hidden; }
   /* Build stamp. iPhone Home Screen apps can keep an old copy of this page for minutes after a
    * publish, so each open compares itself with version.txt (never cached) and reloads once if it is
    * behind. The stamp is also shown under the page so a screenshot says which build it was. */
-  const BUILD='2026-12-05.5';
+  const BUILD='2026-12-05.6';
   (function selfUpdate_(){
     try{
       fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():null;}).then(function(v){
@@ -5571,8 +5572,25 @@ function titleHtml(it){ if(guideIndex[it.id])return '<a href="#" data-guide="'+e
       return lines.join('\n');
     }
     // ---- Weekday / Weekend + "TTAI + MPC" pairs (2 Dec 2026). Pure helpers. ----
-    const EG_PAIR = { first: { label: 'TTAI', course: 'TikTok with AI' }, second: { label: 'MPC', course: 'Communication & Coaching' } };
-    function egIsPairCourse(name) { return name === EG_PAIR.first.course || name === EG_PAIR.second.course; }
+    // BUNDLE LIST (5 Dec 2026): to add a bundle, add ONE entry here. Labels are the course codes; header = first line of the copied message.
+    // Course names are the EasyGuide names in CLASSES_BY_COURSE (SUP = TMS 245, UPW = TMS 213, TTAI = 202, MPC = 176).
+    const EG_COURSE = { TTAI: { label: 'TTAI', course: 'TikTok with AI' }, MPC: { label: 'MPC', course: 'Communication & Coaching' },
+      SUP: { label: 'SUP', course: 'Certificate in AI Essentials' }, UPW: { label: 'UPW', course: 'Upgrade yourself with Gen AI (Seniors/Retirees)' } };
+    const egBundle = (a, b, header) => ({ id: a.label + '+' + b.label, label: a.label + ' + ' + b.label, header, a, b });
+    const EG_BUNDLES = [
+      egBundle(EG_COURSE.TTAI, EG_COURSE.MPC, 'AI with Tik Tok Communication'),
+      egBundle(EG_COURSE.SUP, EG_COURSE.MPC, 'AI Essentials with Communication'),
+      egBundle(EG_COURSE.UPW, EG_COURSE.MPC, 'Gen AI with Communication'),
+      egBundle(EG_COURSE.SUP, EG_COURSE.TTAI, 'AI Essentials with Tik Tok'),
+      egBundle(EG_COURSE.UPW, EG_COURSE.TTAI, 'Gen AI with Tik Tok')
+    ];
+    function egBundlesFor(name) { return EG_BUNDLES.filter(b => b.a.course === name || b.b.course === name); }
+    function egIsPairCourse(name) { return egBundlesFor(name).length > 0; }
+    function egBundleById(id) { return EG_BUNDLES.filter(b => b.id === id)[0] || null; }
+    // Bundles of this course whose two courses BOTH have an open run (these become chips beside 'All').
+    function egBundleChips(data, courseName, todayIso) {
+      return egBundlesFor(courseName).filter(b => egOpenRuns(data, b.a.course, todayIso).length > 0 && egOpenRuns(data, b.b.course, todayIso).length > 0);
+    }
     // Weekend = the run's START date falls on Saturday or Sunday (plain date text, no time zone shifting).
     function egDayKind(iso) { const w = egWeekday(iso); return w === 'Saturday' || w === 'Sunday' ? 'weekend' : 'weekday'; }
     // Single-course view only: pairs are always same-weekday, so the pair view has no day filter.
@@ -5585,11 +5603,12 @@ function titleHtml(it){ if(guideIndex[it.id])return '<a href="#" data-guide="'+e
     function egLastDate(dates) { let m = ''; (dates || []).forEach(d => { if (d > m) m = d; }); return m; }
     // Pair rule (Li Wei, 4 Dec 2026): one TTAI run + one MPC run, same venue, SAME WEEKDAY of the start date, and the
     // second class starts 1..14 days AFTER the first class's last date (strictly after, so no shared dates). Either order.
-    // first/second = open runs (egOpenRuns output) of TTAI and MPC. Earliest second-class finish first.
+    // first/second = open runs (egOpenRuns output) of the bundle's courses a and b. Earliest second-class finish first. Same rule for every bundle.
     const EG_PAIR_GAP_MAX = 14, EG_PAIR_PAGE = 5;
     function egDayNum(iso) { const p = egParts(iso); return p ? Math.round(Date.UTC(p[0], p[1] - 1, p[2]) / 86400000) : NaN; }
     function egGapDays(endIso, startIso) { return egDayNum(startIso) - egDayNum(endIso); }
-    function egPairRuns(first, second) {
+    function egPairRuns(first, second, bundle) {
+      bundle = bundle || EG_BUNDLES[0];
       const out = [], seen = {};
       const open = r => !!(r && r.venue && !r.full && r.slots > 0 && r.dates && r.dates.length);
       const add = (x, xi, y, yi) => {
@@ -5604,14 +5623,15 @@ function titleHtml(it){ if(guideIndex[it.id])return '<a href="#" data-guide="'+e
       };
       (first || []).forEach(t => (second || []).forEach(m => {
         if (!open(t) || !open(m)) return;
-        add(t, EG_PAIR.first, m, EG_PAIR.second);      // TTAI first, then MPC
-        add(m, EG_PAIR.second, t, EG_PAIR.first);      // MPC first, then TTAI
+        add(t, bundle.a, m, bundle.b);      // course a first, then b
+        add(m, bundle.b, t, bundle.a);      // b first, then a
       }));
       out.sort((x, y) => x.finish < y.finish ? -1 : x.finish > y.finish ? 1 : (x.a.start < y.a.start ? -1 : x.a.start > y.a.start ? 1 : (x.b.start < y.b.start ? -1 : x.b.start > y.b.start ? 1 : (x.key < y.key ? -1 : 1))));
       return out;
     }
-    function egPairs(data, todayIso) {
-      return egPairRuns(egOpenRuns(data, EG_PAIR.first.course, todayIso), egOpenRuns(data, EG_PAIR.second.course, todayIso));
+    function egPairs(data, todayIso, bundle) {
+      bundle = bundle || EG_BUNDLES[0];
+      return egPairRuns(egOpenRuns(data, bundle.a.course, todayIso), egOpenRuns(data, bundle.b.course, todayIso), bundle);
     }
     // Pair card text (5 Dec 2026): order line and per-course sessions line.
     function egPairOrderText(p) { return 'Do ' + p.la + ' first, then ' + p.lb; }
@@ -5624,8 +5644,9 @@ function titleHtml(it){ if(guideIndex[it.id])return '<a href="#" data-guide="'+e
       all.sort();
       return egDates(all);
     }
-    function egPairMessage(pairs) {
-      const lines = ['Here\u2019s our updated classes for: \uD83D\uDC47\uD83C\uDFFB', '', '\u2728 *AI with Tik Tok Communication* \u2728', ''];
+    function egPairMessage(pairs, bundle) {
+      const header = (bundle || EG_BUNDLES[0]).header;
+      const lines = ['Here\u2019s our updated classes for: \uD83D\uDC47\uD83C\uDFFB', '', '\u2728 *' + header + '* \u2728', ''];
       const times = [];
       (pairs || []).forEach(p => { times.push(egTimeNorm(p.a.time), egTimeNorm(p.b.time)); });
       const shared = times.length > 0 && times.every(t => t === times[0]);
@@ -5643,7 +5664,7 @@ function titleHtml(it){ if(guideIndex[it.id])return '<a href="#" data-guide="'+e
     window.BellsClassesLogic_ = { egDate, egWeekday, egDates, egMonthKey, egMonths, egStamp, egStale_, egTodaySgt, egSlotsClass,
       egSlotsText, egEvery, egOpenRuns, egKm, egRankVenues, egHiddenText, egFirstOpenVenue, egEarliestMonth, egKmText, egGeocodeUrls, egGeocode, egGroups, egMessage, egClosingLine, egRunWeekday,
       egClassTime, egTimeNorm, VENUES, CLASSES_BY_COURSE,
-      EG_PAIR, EG_PAIR_GAP_MAX, EG_PAIR_PAGE, egDayNum, egGapDays, egIsPairCourse, egDayKind, egByDay, egDatePlain, egDatesPlain, egLastDate, egPairRuns, egPairs, egPairOrderText, egSessionsLine, egPairSlotsText, egPairMessage, egMergedDates };
+      EG_BUNDLES, egBundlesFor, egBundleById, egBundleChips, EG_PAIR_GAP_MAX, EG_PAIR_PAGE, egDayNum, egGapDays, egIsPairCourse, egDayKind, egByDay, egDatePlain, egDatesPlain, egLastDate, egPairRuns, egPairs, egPairOrderText, egSessionsLine, egPairSlotsText, egPairMessage, egMergedDates };
     /* EG_CLASSES_LOGIC_END */
 
     /* EG_CLASSES_UI_BEGIN */
@@ -5707,14 +5728,12 @@ function titleHtml(it){ if(guideIndex[it.id])return '<a href="#" data-guide="'+e
       egWarn('bgClsUpdated', !!stale);
       const today = egTodaySgt(Date.now());
       const singles = egOpenRuns(data, course.name, today);
-      let canPair = false, pairsAll = [];
-      if (egIsPairCourse(course.name)) {
-        const f1 = egOpenRuns(data, EG_PAIR.first.course, today), f2 = egOpenRuns(data, EG_PAIR.second.course, today);
-        canPair = f1.length > 0 && f2.length > 0;
-        if (canPair) pairsAll = egPairRuns(f1, f2);
-      }
-      if (!canPair && egState.view === 'pair') { egState.view = 'all'; egState.pick = true; egState.ticks = []; }
-      const pairView = egState.view === 'pair';
+      const chips = egBundleChips(data, course.name, today);
+      const canPair = chips.length > 0;
+      let bundle = chips.filter(b => b.id === egState.view)[0] || null;
+      if (!bundle && egState.view !== 'all') { egState.view = 'all'; egState.pick = true; egState.ticks = []; }
+      const pairView = !!bundle;
+      const pairsAll = bundle ? egPairs(data, today, bundle) : [];
       const unit = pairView ? ['pair', 'pairs'] : ['class', 'classes'];
       const all = pairView ? pairsAll : singles;
       egState.ticks = egState.ticks.filter(k => all.some(r => r.key === k));
@@ -5774,7 +5793,7 @@ function titleHtml(it){ if(guideIndex[it.id])return '<a href="#" data-guide="'+e
 
       egShow('bgClsViewWrap', canPair);
       egHtml('bgClsViews', canPair ? '<button type="button" class="bg-filter-chip" data-cls-view="all" aria-pressed="' + !pairView + '">All</button>'
-        + '<button type="button" class="bg-filter-chip" data-cls-view="pair" aria-pressed="' + pairView + '">' + EG_PAIR.first.label + ' + ' + EG_PAIR.second.label + '</button>' : '');
+        + chips.map(b => '<button type="button" class="bg-filter-chip" data-cls-view="' + egEsc(b.id) + '" aria-pressed="' + (bundle === b) + '">' + egEsc(b.label) + '</button>').join('') : '');
       egShow('bgClsDayWrap', !pairView);
       egHtml('bgClsDays', [['weekday', 'Weekday'], ['weekend', 'Weekend']].map(d => '<button type="button" class="bg-filter-chip" data-cls-day="' + d[0] + '" aria-pressed="' + (egState.day === d[0]) + '">' + d[1] + '</button>').join(''));
       egSet('bgClsEnrolHint', pairView ? EG_PAIR_HINT : EG_SINGLE_HINT);
@@ -5839,11 +5858,12 @@ function titleHtml(it){ if(guideIndex[it.id])return '<a href="#" data-guide="'+e
       const today = egTodaySgt(Date.now());
       const all = egOpenRuns(egState.data, course.name, today);
       let count, text;
-      if (egState.view === 'pair') {
-        const picked = egPairs(egState.data, today).filter(p => egState.ticks.indexOf(p.key) >= 0);
+      const cb = egBundleById(egState.view);
+      if (cb) {
+        const picked = egPairs(egState.data, today, cb).filter(p => egState.ticks.indexOf(p.key) >= 0);
         picked.sort((x, y) => egState.ticks.indexOf(x.key) - egState.ticks.indexOf(y.key));   // tick order
         if (!picked.length) return;
-        count = picked.length; text = egPairMessage(picked);
+        count = picked.length; text = egPairMessage(picked, cb);
       } else {
         const groups = egGroups(all, egState.ticks);
         if (!groups.length) return;
