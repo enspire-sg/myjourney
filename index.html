@@ -424,6 +424,16 @@ body.bg-modal-open{ overflow: hidden; }
     .fu-pending .ipa-sync-slot{margin-top:6px}.fu-pending{margin-bottom:8px}
     .ipa-sync-slot{display:flex;align-items:center;justify-content:space-between;gap:8px 10px;flex-wrap:wrap;min-height:44px;margin-top:10px;padding:8px 10px;border:1px solid var(--line);border-left-width:4px;border-radius:10px;background:#0b1628;font-size:13px;line-height:1.4}.ipa-sync-slot.ok{border-left-color:var(--green)}.ipa-sync-slot.warn{border-left-color:var(--amber,#f5c542)}.ipa-sync-slot.bad{border-left-color:var(--red)}.ipa-sync-slot .btn{flex:0 0 auto}
     .ir-fresh{min-height:18px;margin:6px 0 0;font-size:12px;line-height:18px;color:var(--muted)}.ir-fresh.warn{color:var(--amber,#f5c542)}
+        /* Setter progress board + Setter credit picker (5 Dec 2026) */
+    #setterBoard .sb-wrap{max-width:760px}.sb-sub{color:var(--muted);font-size:14px;line-height:1.4;margin:4px 0 14px}.sb-head{display:none}.sb-row{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:'name tag' 'bar nums';gap:6px 10px;align-items:center}.sb-name{grid-area:name}.sb-bar{grid-area:bar}.sb-nums{grid-area:nums}
+    .sb-head{padding:0 0 8px;border-bottom:1px solid var(--line);color:var(--muted);font-size:12px;font-weight:700}
+    .sb-row{min-height:78px;padding:10px 0;border-bottom:1px solid rgba(42,59,86,.6)}.sb-name{font-weight:800;font-size:16px;overflow-wrap:anywhere}
+    .sb-bar{height:12px;border-radius:99px;background:#22314a;overflow:hidden}.sb-bar i{display:block;height:100%;background:var(--green)}.sb-bar.none{opacity:.5}
+    .sb-nums{display:contents;font-size:14px;font-weight:700;white-space:nowrap}.sb-nums>span:first-child{grid-area:nums;text-align:right}.sb-nums .sb-tag{grid-area:tag;justify-self:end}.sb-tag{display:inline-block;min-width:64px;text-align:center;padding:3px 9px;border-radius:99px;font-size:12px;font-weight:800;background:#22314a;color:var(--ink)}
+    .sb-tag.near{background:rgba(245,193,79,.22);color:var(--gold)}.sb-tag.hit,.sb-tag.closer{background:rgba(69,215,163,.22);color:var(--green)}.sb-tag.setup{background:rgba(255,107,107,.2);color:var(--red)}
+    .sb-foot{min-height:36px;margin-top:12px;color:var(--muted);font-size:12px;line-height:1.45}
+    @media(min-width:900px){.sb-sub{font-size:18px}.sb-head{display:grid;font-size:15px}.sb-head,.sb-row{grid-template-columns:minmax(210px,1.5fr) minmax(120px,1fr) 150px 100px}.sb-row{grid-template-areas:'name bar nums tag';min-height:72px}.sb-nums{display:contents}.sb-nums>span:first-child{text-align:right}.sb-nums .sb-tag{justify-self:end}.sb-name{font-size:20px}.sb-bar{height:16px}.sb-nums{font-size:20px;gap:14px}.sb-tag{font-size:16px;padding:5px 14px;min-width:84px}.sb-foot{font-size:15px}.sb-head,.sb-row{gap:16px}#setterBoard .sb-wrap{max-width:980px}}
+    .fu-setter-note{min-height:20px;margin-top:6px;font-size:13px;line-height:1.4;color:var(--muted)}#pipeFuSetter{width:100%;min-height:52px;font-size:16px}
     @media(min-width:900px){.ir-fresh{font-size:13px}}.tp6-team{padding-bottom:8px}
 .tp6-head{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
 .tp6-head b{font-size:17px}
@@ -497,7 +507,7 @@ body.bg-modal-open{ overflow: hidden; }
 </head>
 <body>
 <main class="shell">
-  <div class="brand" id="appBrand"><div class="brand-head"><div class="brand-l"><div class="mark">E</div><div><strong>ENSPIRE</strong><span>My Journey</span></div></div><button class="btn ghost mini hidden" id="signOut" type="button">Sign out</button></div><div class="brand-quick hidden" id="quickActions"><button class="btn primary" id="ipaQuickBtn" type="button">Submit IPA</button><button class="btn secondary hidden" id="boothQuickBtn" type="button">Book Shift</button><button class="btn secondary hidden" id="resBtn" type="button">Resources</button></div><div class="row brand-nav" id="utilityNav"><button class="btn ghost mini owcbtn hidden" id="owcDashBtn" type="button">OWC dashboard ↗</button><button class="btn ghost mini owcbtn hidden" id="owcAppBtn" type="button">OWC app ↗</button><button class="btn ghost mini owcbtn hidden" id="tlWalkBtn" type="button">Team Leader walkthrough ↗</button><button class="btn ghost mini hidden" id="viewAsBtn" type="button">View as</button><button class="btn ghost mini hidden" id="teamBtn" type="button">Team</button><button class="btn ghost mini hidden" id="pipeBtn" type="button">Pipeline</button><button class="btn ghost mini hidden" id="teamPerfBtn" type="button">Team performance</button><button class="btn ghost mini hidden" id="ipoBtn" type="button">IPA overview</button></div></div>
+  <div class="brand" id="appBrand"><div class="brand-head"><div class="brand-l"><div class="mark">E</div><div><strong>ENSPIRE</strong><span>My Journey</span></div></div><button class="btn ghost mini hidden" id="signOut" type="button">Sign out</button></div><div class="brand-quick hidden" id="quickActions"><button class="btn primary" id="ipaQuickBtn" type="button">Submit IPA</button><button class="btn secondary hidden" id="boothQuickBtn" type="button">Book Shift</button><button class="btn secondary hidden" id="resBtn" type="button">Resources</button></div><div class="row brand-nav" id="utilityNav"><button class="btn ghost mini owcbtn hidden" id="owcDashBtn" type="button">OWC dashboard ↗</button><button class="btn ghost mini owcbtn hidden" id="owcAppBtn" type="button">OWC app ↗</button><button class="btn ghost mini owcbtn hidden" id="tlWalkBtn" type="button">Team Leader walkthrough ↗</button><button class="btn ghost mini hidden" id="viewAsBtn" type="button">View as</button><button class="btn ghost mini hidden" id="teamBtn" type="button">Team</button><button class="btn ghost mini hidden" id="pipeBtn" type="button">Pipeline</button><button class="btn ghost mini hidden" id="teamPerfBtn" type="button">Team performance</button><button class="btn ghost mini hidden" id="ipoBtn" type="button">IPA overview</button><button class="btn ghost mini hidden" id="setterBtn" type="button">Setter progress</button></div></div>
   <div id="freshnessSlot" class="freshness-slot" role="status" aria-live="polite"><span id="freshness"></span></div>
 
   <!-- useful links: a top-level page, not another card in the already-long Journey feed -->
@@ -585,6 +595,17 @@ body.bg-modal-open{ overflow: hidden; }
       <div class="ir-fresh" id="ipoFresh" role="status" aria-live="polite"></div>
     </section>
     <div id="ipoBody"><section class="card ipo-loading">Loading IPA overview&hellip;</section></div>
+  </section>
+
+  <!-- Setter progress board (read-only, scope-filtered on the server). Numbers come from the Setter Progress tab (weekly check script). -->
+  <section id="setterBoard" class="hidden">
+    <section class="card sb-wrap">
+      <div class="ipo-head"><div><div class="eyebrow">Performance</div><h1 style="font-size:28px;margin-bottom:0">Setter progress</h1></div><div class="spacer"></div><button class="btn ghost mini" id="sbBack" type="button">&larr; My journey</button></div>
+      <p class="sb-sub" id="sbSub">&nbsp;</p>
+      <div class="message" id="sbMsg" role="status"></div>
+      <div class="ir-fresh" id="sbFresh" role="status" aria-live="polite"></div>
+      <div id="sbBody"><div class="sb-sub">Loading&hellip;</div></div>
+    </section>
   </section>
   <!-- Read-only Team Performance. All signed-in people may open it; the server sends only canonical scope. -->
   <section id="teamPerformance" class="hidden">
@@ -777,6 +798,7 @@ body.bg-modal-open{ overflow: hidden; }
       <div class="field hidden" id="pipeFuPvWrap"><label for="pipeFuPv">PV signed <span class="req">*</span></label><input id="pipeFuPv" type="number" inputmode="decimal" min="1" step="1" placeholder="200"></div>
       <div class="field hidden" id="pipeFuSignWrap"><label for="pipeFuSign">Sign-up date</label><input id="pipeFuSign" type="date"></div>
       <div class="field hidden" id="pipeFuCourseWrap"><label id="pipeFuCourseLabel">Course <span class="muted small">(optional)</span></label><div class="row" id="pipeFuCourses" role="group" aria-labelledby="pipeFuCourseLabel"></div></div>
+      <div class="field hidden" id="pipeFuSetterWrap"><label for="pipeFuSetter">Setter credit <span class="muted small">(who found this client for you?)</span></label><select id="pipeFuSetter"><option value="">No setter</option></select><div class="fu-setter-note" id="pipeFuSetterNote" role="status" aria-live="polite"></div></div>
       <div class="row" style="margin-top:16px"><button class="btn primary block fu-save" id="pipeFuSave" type="button" disabled>Choose a status</button></div>
       <div id="fuSlot" role="status" aria-live="polite" style="min-height:112px;margin-top:14px"></div>
     </section>
@@ -1272,17 +1294,17 @@ body.bg-modal-open{ overflow: hidden; }
       }
     });
   }
-  let ownPipelineTab=false, ownPreviewTab=false, ownIpoTab=false, pipeData=null;
+  let ownPipelineTab=false, ownPreviewTab=false, ownIpoTab=false, ownSetterTab=false, pipeData=null;
   let pipeTab='opp', pipeOpp=null, pipeOutcome='', pipeCourse='';
   let fuData=null, fuLoading=false, fuError='', fuBusy=false, fuSeq=0, fuFromCache=false;
   let weekData=null, weekLoading=false, weekError='', weekSeq=0;
   /* The panels are mutually exclusive, so exactly one function decides which is up.
    * Before this, each switch hid its own list of the others and the lists disagreed - opening
    * Resources and then Team showed both at once. Add a panel here and nowhere else. */
-  const PANELS=['journey','team','resources','bells','devices','pipeline','learners','ipaPerformance','teamPerformance','ipaOverview'];
+  const PANELS=['journey','team','resources','bells','devices','pipeline','learners','ipaPerformance','teamPerformance','ipaOverview','setterBoard'];
   /* Which header button belongs to which panel. Journey and Devices have none, so on those
    * nothing is marked - there is nothing to mark. */
-  const PANEL_TAB={resources:'resBtn',team:'teamBtn',pipeline:'pipeBtn',ipaPerformance:'ipaQuickBtn',teamPerformance:'teamPerfBtn',ipaOverview:'ipoBtn'};
+  const PANEL_TAB={resources:'resBtn',team:'teamBtn',pipeline:'pipeBtn',ipaPerformance:'ipaQuickBtn',teamPerformance:'teamPerfBtn',ipaOverview:'ipoBtn',setterBoard:'setterBtn'};
   function showPanel(id){
     PANELS.forEach(p=>{ const el=$(p); if(el)el.classList.toggle('hidden',p!==id); });
     Object.keys(PANEL_TAB).forEach(p=>{ const b=$(PANEL_TAB[p]); if(!b)return;
@@ -1381,7 +1403,7 @@ body.bg-modal-open{ overflow: hidden; }
   /* Build stamp. iPhone Home Screen apps can keep an old copy of this page for minutes after a
    * publish, so each open compares itself with version.txt (never cached) and reloads once if it is
    * behind. The stamp is also shown under the page so a screenshot says which build it was. */
-  const BUILD='2026-12-04.5';
+  const BUILD='2026-12-05.1';
   (function selfUpdate_(){
     try{
       fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():null;}).then(function(v){
@@ -1652,7 +1674,7 @@ body.bg-modal-open{ overflow: hidden; }
   function irUpdated_(ms){ return 'Updated '+tpClock_(ms); }
   function irFailed_(ms){ return 'Could not refresh - showing '+tpClock_(ms)+' copy'; }
   /* Forget what is held in memory too, so nothing shows for the next person who signs in on the same page. */
-  function irMemReset_(){ try{ ipoPayload=null; ipoIc=''; ipaPerformanceData=null; ipaReportData=null; appealData=null; fuData=null; fuFromCache=false; pipeData=null; pipeOpp=null; board=null; boardCopy=false; boardBusy=false; learnerData=null; learnerKey=null; }catch(e){} }
+  function irMemReset_(){ try{ sbData=null; setterNames_=null; ipoPayload=null; ipoIc=''; ipaPerformanceData=null; ipaReportData=null; appealData=null; fuData=null; fuFromCache=false; pipeData=null; pipeOpp=null; board=null; boardCopy=false; boardBusy=false; learnerData=null; learnerKey=null; }catch(e){} }
   function irOppsCopy_(d){ return {items:(d.items||[]).map(function(o){ return {id:'',client:o.client,lead:o.lead,source:o.source,last:o.last,next:o.next,days:o.days,needs:o.needs,stale:o.stale,isNew:o.isNew,overdue:o.overdue}; }),counts:d.counts,more:d.more,today:d.today}; }
   function tpViewingMsg_(){ if(tpPayload&&tpPayload.viewingAs)msg($('tpMsg'),'Viewing as '+tpPayload.viewingAs.name+' \u2014 this is what they see.','info'); }
   async function loadTeamPerformance_(){msg($('tpMsg'),'','');loadKukupTeam_();tpPicker_();
@@ -1712,6 +1734,51 @@ body.bg-modal-open{ overflow: hidden; }
       if(cached){irFresh_('ipoFresh',irFailed_(cached.savedAt),true);return;}
       $('ipoBody').innerHTML='';msg($('ipoMsg'),e.message,'error');}}
   function openIpoOverview_(){showPanel('ipaOverview');ipoMonth='';ipoIc='';loadIpoOverview_();}
+  /* Setter progress board (5 Dec 2026). Saved copy for looking only (per phone, per email, via irRead_/irWrite_), then the live read replaces it. */
+  let sbSeq=0, sbData=null;
+  function sbEsc_(v){ return esc(String(v==null?'':v)); }
+  function sbRender_(d){
+    const bar=d.oppsBar||30, cb=d.closingsBar||3;
+    $('sbSub').textContent=(d.label?('Week '+d.label+' \u00b7 '):'')+'bar: '+bar+' opps + '+cb+' closings in one week';
+    if(!d.rows||!d.rows.length){ $('sbBody').innerHTML='<div class="sb-sub">No setters to show yet.</div>'; return; }
+    let h='<div class="sb-head"><span>Name</span><span>New opps (of '+bar+')</span><span style="text-align:right">Opps \u00b7 closings</span><span></span></div>';
+    d.rows.forEach(r=>{
+      const pct=r.tracker?Math.max(0,Math.min(100,Math.round((r.opps||0)/bar*100))):0;
+      const nums=r.tracker?('<span>'+(r.opps||0)+'/'+bar+' \u00b7 '+(r.closings||0)+'/'+cb+'</span>'):'<span>no tracker</span>';
+      h+='<div class="sb-row"><div class="sb-name">'+sbEsc_(r.name)+'</div><div class="sb-bar'+(r.tracker?'':' none')+'"><i style="width:'+pct+'%"></i></div><div class="sb-nums">'+nums+'<span class="sb-tag '+sbEsc_(r.kind)+'">'+sbEsc_(r.tag)+'</span></div></div>';
+    });
+    $('sbBody').innerHTML=h+'<p class="sb-foot">A closing counts when a senior marks a deal Signed and names the setter. Closer = has ever hit '+bar+' opps + '+cb+' closings in one week. Flag only: no automatic promotion or messages.</p>';
+  }
+  async function loadSetterBoard_(){
+    msg($('sbMsg'),'','');
+    const seq=++sbSeq, cached=irRead_('setters',function(p){return Array.isArray(p.rows);});
+    if(cached){ sbData=cached.payload; sbRender_(sbData); irFresh_('sbFresh',irUpdated_(cached.savedAt)); }
+    else{ $('sbBody').innerHTML='<div class="sb-sub">Loading&hellip;</div>'; irFresh_('sbFresh',''); }
+    try{ const fresh=await run('getSetterBoard',token); if(seq!==sbSeq)return;
+      sbData=fresh; irWrite_('setters',fresh); sbRender_(fresh); irFresh_('sbFresh',irUpdated_(Date.now())); }
+    catch(e){ if(seq!==sbSeq)return;
+      if(cached){ irFresh_('sbFresh',irFailed_(cached.savedAt),true); return; }
+      $('sbBody').innerHTML=''; msg($('sbMsg'),String(e&&e.message||'Could not load the setter board.'),'error'); }
+  }
+  $('setterBtn').onclick=()=>{ showPanel('setterBoard'); loadSetterBoard_(); };
+  $('sbBack').onclick=()=>showPanel('journey');
+  /* Setter credit picker (5 Dec 2026): names come from the server (People Setter=Y). The chosen name rides in the same save as the Signed outcome. */
+  let setterNames_=null, setterNamesSeq_=0;
+  function setterFill_(){
+    const sel=$('pipeFuSetter'); if(!sel)return;
+    const keep=sel.value, names=setterNames_||[];
+    sel.innerHTML='<option value="">No setter</option>'+names.map(n=>'<option value="'+esc(n)+'">'+esc(n)+'</option>').join('');
+    sel.value=names.indexOf(keep)>=0?keep:'';
+    $('pipeFuSetterNote').textContent=setterNames_===null?'Loading setters\u2026':(names.length?'':'No setters are set up yet.');
+  }
+  async function setterLoad_(){
+    if(viewAs||!token)return;
+    const seq=++setterNamesSeq_, cached=irRead_('setterNames',function(p){return Array.isArray(p.names);});
+    if(cached&&setterNames_===null){ setterNames_=cached.payload.names; setterFill_(); }
+    try{ const r=await run('getSetterChoices',token); if(seq!==setterNamesSeq_)return; setterNames_=(r&&r.names)||[]; irWrite_('setterNames',{names:setterNames_}); setterFill_(); }
+    catch(e){ if(seq!==setterNamesSeq_)return; if(setterNames_===null){ setterNames_=[]; setterFill_(); $('pipeFuSetterNote').textContent='Could not load the setter list. You can still save with No setter.'; } }
+  }
+
   $('ipoBtn').onclick=openIpoOverview_;$('ipoBack').onclick=()=>showPanel('journey');$('ipoPrev').onclick=()=>{if(ipoPayload&&ipoPayload.prev){ipoMonth=ipoPayload.prev;ipoIc='';loadIpoOverview_();}};$('ipoNext').onclick=()=>{if(ipoPayload&&ipoPayload.next){ipoMonth=ipoPayload.next;ipoIc='';loadIpoOverview_();}};
 
   // ---- journey
@@ -1787,7 +1854,7 @@ body.bg-modal-open{ overflow: hidden; }
       applicationsAccess=bundle.applicationsAccess;
       tlWalkOwn_=bundle.tlWalkthrough===true; applyOwcButtons_(bundle.owc); ownB2b_=bundle.b2bAccess===true; setB2b_(ownB2b_);
       if(planningAccess&&planningAccess.allowed&&planningAccess.reviewOnly){ team={duties:{planning:true},me:{name:planningAccess.name,scope:'all agencies'}}; teamTab='planning'; $('login').classList.add('hidden'); showPanel('team'); $('backToJourney').classList.add('hidden'); $('signOut').classList.remove('hidden'); msg($('loginMsg'),'',''); renderTeam(); return; }
-      mentorNeedsOwn=bundle.mentorNeeds||[]; data=bundle.journey; ownData=data; actionData=bundle.actions||{items:[],pending:0}; ownActionData=actionData; viewAs=null; if(bundle.tier){ tierData=bundle.tier; tierKey='self'; } guideIndex=bundle.guideIndex||{}; $('asCard').classList.add('hidden'); $('backToJourney').classList.remove('hidden'); render(); $('login').classList.add('hidden'); if(!keepView)showPanel('journey'); $('quickActions').classList.remove('hidden'); $('signOut').classList.remove('hidden'); $('resBtn').classList.remove('hidden'); $('teamPerfBtn').classList.remove('hidden'); $('boothQuickBtn').classList.toggle('hidden',!(bundle.journey.links&&bundle.journey.links.booth)); ownPipelineTab=!!(bundle.tabs&&bundle.tabs.pipeline); ownPreviewTab=!!(bundle.tabs&&bundle.tabs.preview); ownIpoTab=!!(bundle.tabs&&bundle.tabs.ipaOverview); applyTabs(bundle.tabs); msg($('loginMsg'),'','');
+      mentorNeedsOwn=bundle.mentorNeeds||[]; data=bundle.journey; ownData=data; actionData=bundle.actions||{items:[],pending:0}; ownActionData=actionData; viewAs=null; if(bundle.tier){ tierData=bundle.tier; tierKey='self'; } guideIndex=bundle.guideIndex||{}; $('asCard').classList.add('hidden'); $('backToJourney').classList.remove('hidden'); render(); $('login').classList.add('hidden'); if(!keepView)showPanel('journey'); $('quickActions').classList.remove('hidden'); $('signOut').classList.remove('hidden'); $('resBtn').classList.remove('hidden'); $('teamPerfBtn').classList.remove('hidden'); $('boothQuickBtn').classList.toggle('hidden',!(bundle.journey.links&&bundle.journey.links.booth)); ownPipelineTab=!!(bundle.tabs&&bundle.tabs.pipeline); ownPreviewTab=!!(bundle.tabs&&bundle.tabs.preview); ownIpoTab=!!(bundle.tabs&&bundle.tabs.ipaOverview); ownSetterTab=!!(bundle.tabs&&bundle.tabs.setterBoard); applyTabs(bundle.tabs); msg($('loginMsg'),'','');
       warmBoothHandoff_().catch(()=>{}); ipaObKick_(); pipeObKick_();
       if(!fromCache){ warmResourceList_(); ensureNoExpiry_(); refreshStaySignedInPrompt_(); loadTeam(); if(deepOpen_()==='ipaPerformance')openIpaPerformance_(); }
   }
@@ -2477,7 +2544,7 @@ function titleHtml(it){ if(guideIndex[it.id])return '<a href="#" data-guide="'+e
     const note=$('pipePreviewNote');
     note.textContent=pv?('Read-only \u2014 this is '+pv.name+'\u2019s pipeline.'):'';
     note.classList.toggle('hidden',!pv);
-    setReadOnlyPreview_('pipeline','#pipeFuDate,#pipeFuNext,#pipeFuPv,#pipeFuSign,#pipeFuSave,#fuCleanBtn,#fuCloseBtn,[data-out],[data-fucourse],#pipeWell,#pipeFocus,#pipeReflectSave');
+    setReadOnlyPreview_('pipeline','#pipeFuDate,#pipeFuNext,#pipeFuPv,#pipeFuSign,#pipeFuSetter,#pipeFuSave,#fuCleanBtn,#fuCloseBtn,[data-out],[data-fucourse],#pipeWell,#pipeFocus,#pipeReflectSave');
   }
   /* One function decides which of the four pipeline cards is up, for the same reason showPanel
    * does it for the panels: four hand-written lists of "hide the others" is how they end up
@@ -2753,6 +2820,7 @@ function titleHtml(it){ if(guideIndex[it.id])return '<a href="#" data-guide="'+e
     if(!pipeOpp)return;
     pipeOutcome=null; pipeCourse='';
     $('fuSlot').innerHTML=''; $('fuListSlot').innerHTML='';
+    $('pipeFuSetter').value=''; setterLoad_();
     $('pipeFuWho').textContent=pipeOpp.client;
     const bits=[];
     if(pipeOpp.source)bits.push(pipeOpp.source);
@@ -2774,6 +2842,7 @@ function titleHtml(it){ if(guideIndex[it.id])return '<a href="#" data-guide="'+e
     $('pipeFuNextWrap').classList.toggle('hidden',!open);
     $('pipeFuPvWrap').classList.toggle('hidden',!signed);
     $('pipeFuSignWrap').classList.toggle('hidden',!signed);
+    $('pipeFuSetterWrap').classList.toggle('hidden',!signed);
     const courses=(fuData&&fuData.courses)||[];
     $('pipeFuCourseWrap').classList.toggle('hidden',!(signed&&courses.length));
     $('pipeFuCourses').innerHTML=courses.map(c=>'<button class="srcchip" type="button" aria-pressed="'+(c===pipeCourse?'true':'false')+'" data-fucourse="'+esc(c)+'">'+esc(c)+'</button>').join('');
@@ -2866,7 +2935,10 @@ function titleHtml(it){ if(guideIndex[it.id])return '<a href="#" data-guide="'+e
         const still=pipeObRead_(email).some(x=>x.cid===en.cid);   /* false = a newer tap for this client replaced it while it was in flight */
         if(res&&res.saved===true&&res.status==='ok'){
           pipeObRemove_(email,en.cid); any=true;
-          if(still&&token===myToken&&!viewAs)fuSlotShow('fuListSlot','new','Saved \u2713 '+en.client,String(res.message||'').replace(/^Saved:\s*/,''));
+          if(still&&token===myToken&&!viewAs){ const want=String((en.payload&&en.payload.setter)||''), said=String(res.message||'');
+            if(want&&said.indexOf('Setter: '+want)<0)fuSlotShow('fuListSlot','old','Saved \u2713 '+en.client,said.replace(/^Saved:\s*/,'')+' Setter credit was NOT confirmed. Open the client again to check it.');
+            else if(want)fuSlotShow('fuListSlot','new','Saved \u2713 Setter: '+want,en.client);
+            else fuSlotShow('fuListSlot','new','Saved \u2713 '+en.client,said.replace(/^Saved:\s*/,'')); }
         }else if(res&&res.status==='unchanged'){
           pipeObRemove_(email,en.cid); any=true;
           if(still&&token===myToken&&!viewAs)fuSlotShow('fuListSlot','new','Saved \u2713 already up to date',en.client+'. Nothing needed changing.');
@@ -2907,7 +2979,7 @@ function titleHtml(it){ if(guideIndex[it.id])return '<a href="#" data-guide="'+e
     if(fuData&&Array.isArray(fuData.items)&&!fuData.items.some(o=>o.id===en.oppId))fuData.items.push(Object.assign({id:en.oppId,client:en.client},en.opp||{}));
     pipeTab='follow'; openFollowUp(en.oppId);
     if(!pipeOpp){ pipeObRender_(); return; }
-    pipeOutcome=p.outcome; pipeCourse=p.course||'';
+    pipeOutcome=p.outcome; pipeCourse=p.course||''; $('pipeFuSetter').value=p.setter||'';
     $('pipeFuDate').value=p.date; $('pipeFuNext').value=p.next||''; $('pipeFuPv').value=p.pv||''; if(p.signUp)$('pipeFuSign').value=p.signUp;
     renderOutcomes(); pipeObRender_();
     fuSlotShow('fuSlot','bad','Not saved',String(en.error||'The server did not accept it.')+' Fix it, then tap Save again.');
@@ -2920,7 +2992,7 @@ function titleHtml(it){ if(guideIndex[it.id])return '<a href="#" data-guide="'+e
     const email=ipaObEmail_();
     if(!email){ fuSlotShow('fuSlot','bad','Not saved','Please reload My Journey and sign in again, then tap Save.'); return; }
     const payload={ oppId:opp.id, outcome:chosen, date:$('pipeFuDate').value, next:chosen===''?$('pipeFuNext').value:'', pv:chosen==='Signed'?$('pipeFuPv').value:'',
-      signUp:chosen==='Signed'?$('pipeFuSign').value:'', course:chosen==='Signed'?pipeCourse:'' };
+      signUp:chosen==='Signed'?$('pipeFuSign').value:'', course:chosen==='Signed'?pipeCourse:'', setter:chosen==='Signed'?$('pipeFuSetter').value:'' };
     const entry={cid:'pb'+Date.now().toString(36)+Math.random().toString(36).slice(2,8),at:Date.now(),email:email,oppId:opp.id,client:opp.client,
       opp:{source:opp.source||'',lead:opp.lead||'',last:opp.last||'',next:opp.next||''},payload:payload,state:'queued'};
     /* last tap wins: a queued (or rejected) entry for the same client is replaced by this one */
@@ -4566,6 +4638,9 @@ function titleHtml(it){ if(guideIndex[it.id])return '<a href="#" data-guide="'+e
     /* IPA Overview: missing flag (old server) = hidden. Not allowed and sitting on the panel = back home. */
     $('ipoBtn').classList.toggle('hidden',!(t&&t.ipaOverview));
     if(!(t&&t.ipaOverview)&&!$('ipaOverview').classList.contains('hidden'))showPanel('journey');
+    /* Setter board: server uses the signed-in person's own scope, so it is not offered while previewing someone else. */
+    $('setterBtn').classList.toggle('hidden',!(t&&t.setterBoard)||!!viewAs);
+    if((!(t&&t.setterBoard)||viewAs)&&!$('setterBoard').classList.contains('hidden'))showPanel('journey');
   }
   function ownTabs(){
     const d=(team&&team.duties)||{};
@@ -4576,6 +4651,7 @@ function titleHtml(it){ if(guideIndex[it.id])return '<a href="#" data-guide="'+e
               * rather than recomputed - leaving view-as unable to turn somebody else's tab on. */
              pipeline: ownPipelineTab,
              ipaOverview: ownIpoTab,
+             setterBoard: ownSetterTab,
              learners: true,
              team: !!(d.verify||d.certify
                       ||(planningAccess&&planningAccess.allowed)
