@@ -1403,7 +1403,7 @@ body.bg-modal-open{ overflow: hidden; }
   /* Build stamp. iPhone Home Screen apps can keep an old copy of this page for minutes after a
    * publish, so each open compares itself with version.txt (never cached) and reloads once if it is
    * behind. The stamp is also shown under the page so a screenshot says which build it was. */
-  const BUILD='2026-12-05.1';
+  const BUILD='2026-12-05.2';
   (function selfUpdate_(){
     try{
       fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():null;}).then(function(v){
@@ -5603,18 +5603,23 @@ function titleHtml(it){ if(guideIndex[it.id])return '<a href="#" data-guide="'+e
       return egPairRuns(egOpenRuns(data, EG_PAIR.first.course, todayIso), egOpenRuns(data, EG_PAIR.second.course, todayIso));
     }
     function egPairSlotsText(p) { return p.la + ' ' + p.a.slots + ' / ' + p.lb + ' ' + p.b.slots; }
-    // Same layout as egMessage; each option lists the FIRST class then the SECOND class with every date. Slots only when 5 or fewer.
+    // Bundle message (Li Wei, 5 Dec 2026): TTAI + MPC read as ONE course. Per option: one merged, de-duplicated, ascending date list.
+    function egMergedDates(a, b) {
+      const seen = {}, all = [];
+      (a || []).concat(b || []).forEach(d => { if (d && !seen[d]) { seen[d] = true; all.push(d); } });
+      all.sort();
+      return egDates(all);
+    }
     function egPairMessage(pairs) {
-      const lines = ['Here\u2019s our updated classes for: \uD83D\uDC47\uD83C\uDFFB', '', '\u2728 *' + EG_PAIR.first.course + ' + ' + EG_PAIR.second.course + '* \u2728', ''];
+      const lines = ['Here\u2019s our updated classes for: \uD83D\uDC47\uD83C\uDFFB', '', '\u2728 *AI with Tik Tok Communication* \u2728', ''];
       const times = [];
       (pairs || []).forEach(p => { times.push(egTimeNorm(p.a.time), egTimeNorm(p.b.time)); });
       const shared = times.length > 0 && times.every(t => t === times[0]);
       (pairs || []).forEach((p, n) => {
-        lines.push('*Option ' + String.fromCharCode(65 + n) + ' - ' + p.venue.name + '*');
-        [[p.ca, p.a], [p.cb, p.b]].forEach(x => {
-          lines.push(x[0] + ' (' + egRunWeekday(x[1]) + '): ' + egDates(x[1].dates) + (x[1].slots <= 5 ? ' - ' + egSlotsText(x[1].slots) : ''));
-          if (!shared) lines.push('Time: ' + egTimeNorm(x[1].time));
-        });
+        const left = Math.min(p.a.slots, p.b.slots);
+        lines.push('*Option ' + String.fromCharCode(65 + n) + ' - ' + p.venue.name + '*' + (left <= 5 ? ' - ' + egSlotsText(left) : ''));
+        lines.push('(' + p.weekday + '): ' + egMergedDates(p.a.dates, p.b.dates));
+        if (!shared) lines.push('Time: ' + egTimeNorm(p.a.time));
         lines.push('');
       });
       lines.push(shared ? 'Time: ' + times[0] + ' (Breaks & Refreshments included)' : '(Breaks & Refreshments included)', '');
@@ -5624,7 +5629,7 @@ function titleHtml(it){ if(guideIndex[it.id])return '<a href="#" data-guide="'+e
     window.BellsClassesLogic_ = { egDate, egWeekday, egDates, egMonthKey, egMonths, egStamp, egStale_, egTodaySgt, egSlotsClass,
       egSlotsText, egEvery, egOpenRuns, egKm, egRankVenues, egHiddenText, egFirstOpenVenue, egEarliestMonth, egKmText, egGeocodeUrls, egGeocode, egGroups, egMessage, egRunWeekday,
       egClassTime, egTimeNorm, VENUES, CLASSES_BY_COURSE,
-      EG_PAIR, EG_PAIR_GAP_MAX, EG_PAIR_PAGE, egDayNum, egGapDays, egIsPairCourse, egDayKind, egByDay, egDatePlain, egDatesPlain, egLastDate, egPairRuns, egPairs, egPairSlotsText, egPairMessage };
+      EG_PAIR, EG_PAIR_GAP_MAX, EG_PAIR_PAGE, egDayNum, egGapDays, egIsPairCourse, egDayKind, egByDay, egDatePlain, egDatesPlain, egLastDate, egPairRuns, egPairs, egPairSlotsText, egPairMessage, egMergedDates };
     /* EG_CLASSES_LOGIC_END */
 
     /* EG_CLASSES_UI_BEGIN */
