@@ -423,6 +423,30 @@
   @media (max-width:560px) { .ladder { grid-template-columns:1fr; } }
   .filled { font-size:13px; color:var(--muted); padding:8px 0 2px; }
   .gaphead { font-size:13px; font-weight:650; margin:16px 0 2px; }
+  /* Check-in audit (5 Dec 2026). Private, read only. Fixed column widths and fixed-width period buttons, so nothing moves. */
+  #ciCard { scrollbar-gutter:stable; }
+  #ciOpen { width:100%; min-height:44px; text-align:left; }
+  .ciPeriods { display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; margin:0 0 10px; }
+  .ciPeriods button { min-height:44px; width:100%; padding:0 4px; font-size:13px; }
+  .ciPeriods button.on { background:var(--navy); color:#fff; border-color:var(--navy); font-weight:700; }
+  .ciTable { width:100%; border-collapse:collapse; table-layout:fixed; font-size:14px; }
+  .ciTable th { text-align:center; color:var(--muted); font-size:11px; font-weight:650; padding:4px 2px; line-height:1.2; }
+  .ciTable td { text-align:center; padding:0; border-top:1px solid var(--line); font-variant-numeric:tabular-nums; }
+  .ciTable th:first-child, .ciTable td:first-child { text-align:left; width:31%; }
+  .ciTable th:not(:first-child), .ciTable td:not(:first-child) { width:23%; }
+  .ciTable td.ciWarm { background:#fff4e5; font-weight:700; }
+  .ciTable td.ciHot { background:#fdd9d7; font-weight:700; }
+  .ciTable td .ciSub { display:block; font-size:10px; color:var(--muted); font-weight:400; }
+  .ciTable button.ciName { width:100%; min-height:44px; padding:4px 2px; background:transparent; color:var(--ink); text-align:left; font-weight:650; font-size:13px; border-radius:0; overflow-wrap:anywhere; }
+  .ciTable td.ciNum { padding:4px 1px; }
+  .ciWk { display:flex; gap:8px; padding:8px 0; border-top:1px solid var(--line); font-size:13px; }
+  .ciWk.hi { background:#fff4e5; }
+  .ciWk .ciWl { flex:0 0 52px; color:var(--muted); }
+  .ciWk .ciWc { flex:1; line-height:1.5; overflow-wrap:anywhere; }
+  .ciChip { display:inline-block; background:#e8eef7; border-radius:8px; padding:1px 7px; margin:3px 4px 0 0; font-size:12px; }
+  #ciBody { min-height:240px; }
+  #ciBack { min-height:44px; width:132px; }
+  @media (min-width:900px) { #ciCard { max-width:760px; } }
   /* Booth IC count card (11 Nov 2026). Read-only. Fixed widths so nothing moves when numbers or month change. */
   .icBar { display:grid; grid-template-columns:44px 1fr 44px; gap:8px; align-items:center; margin:0 0 10px; }
   .icBar button { min-height:44px; width:44px; padding:0; font-size:20px; }
@@ -931,6 +955,19 @@
       </div>
       <div id="icBody"><p class="sub" id="icStatus">Loading&hellip;</p></div>
     </div>
+    <div class="card" id="ciCard" data-g="month" style="display:none">
+      <h2>Check-in audit</h2>
+      <p class="sub">Private. Read only. Who may need a check-in.</p>
+      <button type="button" class="ghost" id="ciOpen" aria-expanded="false">People to check in with &rsaquo;</button>
+      <div id="ciPanel" style="display:none">
+        <div class="ciPeriods" id="ciPeriods">
+          <button type="button" class="ghost on" data-p="since">Since 2 Nov</button>
+          <button type="button" class="ghost" data-p="month">This month</button>
+          <button type="button" class="ghost" data-p="weeks4">Last 4 weeks</button>
+        </div>
+        <div id="ciBody"><p class="sub" id="ciStatus">Loading&hellip;</p></div>
+      </div>
+    </div>
     <div class="card" id="bookingsCard" data-g="plan" style="display:none">
       <h2>Bookings</h2>
       <p class="sub" id="bookingsSummary"></p>
@@ -1045,7 +1082,7 @@
 
 <script>
   const API_URL = 'https://script.google.com/macros/s/AKfycbyPzSp6MnZawHioc_qWsbGfEAvxT61jYtLV-dHsbfysj_rDVhw0mL7WtvsxxNW7L71k/exec?api=1';
-  const SHELL_VERSION = '2026-12-05.2';
+  const SHELL_VERSION = '2026-12-05.3';
   const CACHE_VERSION = 'booth-booking-v1';
   const CACHE_KEY = 'booth.cache.booking.v1';
   var SSO_HANDOFF = '', EXPECTED_PERSON_ID = '', EXPECTED_CACHE_IDENTITY = '';
@@ -1805,9 +1842,9 @@
   // The server refuses writes during a preview anyway. This stops the round trip and says so
   // in plain words, instead of letting a disabled-looking page throw an error a second later.
   var monthRepLoaded = false;
-  var READS = ['getIcCount', 'getMonthlyExceptions', 'getBooking', 'getAttendance', 'getDiscipline', 'getAllocation', 'getWeekGrid', 'getIpa', 'getICSlot',
+  var READS = ['getCheckinAudit', 'getCheckinAuditAccess', 'getIcCount', 'getMonthlyExceptions', 'getBooking', 'getAttendance', 'getDiscipline', 'getAllocation', 'getWeekGrid', 'getIpa', 'getICSlot',
                'getBookingFor', 'setPreview'];
-  var API_READS = ['getICSlot', 'getIcCount', 'getMonthlyExceptions', 'getBooking', 'getAttendance', 'getDiscipline', 'getAllocation',
+  var API_READS = ['getCheckinAudit', 'getCheckinAuditAccess', 'getICSlot', 'getIcCount', 'getMonthlyExceptions', 'getBooking', 'getAttendance', 'getDiscipline', 'getAllocation',
                    'getWeekGrid', 'getIpa', 'getBookingFor', 'getSaturdayCycle', 'getLateNoticeQueue',
                    'requestAccessCode', 'verifyAccessCode', 'redeemJourneyHandoffAndGetBooking'];
 
@@ -3555,6 +3592,7 @@
   function mbOpen(group) {
     $('panel-allocation').setAttribute('data-group', group);
     if (group === 'month' && !icMonthLoaded) { icMonthLoaded = true; loadIcCount(); }
+    if (group === 'month') ciAsk_();
     ['today', 'plan', 'grid', 'month'].forEach(function (g) {
       $('mbBtn-' + g).setAttribute('aria-pressed', g === group ? 'true' : 'false');
     });
@@ -3800,6 +3838,87 @@
     var seq = ++icMonthSeq;
     run('getIcCount', wk ? [token, '', icWeekStart] : [token, sel.value || ''], function (r) { if (seq === icMonthSeq) renderIcCount(r); },
       function () { $('icCountCard').style.display = 'none'; });
+  }
+
+  /* ---- Check-in audit card (5 Dec 2026): private + read only. The server decides who sees it; this only draws what it sent. ---- */
+  var ciAsked = false, ciAllowed = false, ciPeriod = 'since', ciSeq = 0, ciData = null, ciOpenName = '';
+  function ciEl_(host, tag, text, cls) { var e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined && text !== null) e.textContent = text; host.appendChild(e); return e; }
+  function ciTitle_(n) { return String(n || '').toLowerCase().replace(/(^|[\s\-'])([a-z])/g, function (m, a, b) { return a + b.toUpperCase(); }); }
+  function ciPctClass_(p) { return p === null ? '' : p < 60 ? 'ciHot' : p < 80 ? 'ciWarm' : ''; }
+  function ciLnClass_(n) { return n >= 3 ? 'ciHot' : n >= 1 ? 'ciWarm' : ''; }
+  function ciOffClass_(n) { return n >= 8 ? 'ciHot' : n >= 3 ? 'ciWarm' : ''; }
+  function ciCell_(tr, text, cls, sub) {
+    var td = ciEl_(tr, 'td', null, 'ciNum' + (cls ? ' ' + cls : ''));
+    td.appendChild(document.createTextNode(text));
+    if (sub) ciEl_(td, 'span', sub, 'ciSub');
+    return td;
+  }
+  function ciRenderDetail_(p) {
+    var b = $('ciBody'); b.innerHTML = '';
+    var back = ciEl_(b, 'button', 'Back to list', 'ghost'); back.type = 'button'; back.id = 'ciBack';
+    back.onclick = function () { ciOpenName = ''; ciRender_(ciData); };
+    ciEl_(b, 'h3', ciTitle_(p.name) + ' \u00b7 week by week');
+    if (!p.weeks.length) ciEl_(b, 'p', 'Nothing to show for this period.', 'sub');
+    p.weeks.forEach(function (w) {
+      var row = ciEl_(b, 'div', null, 'ciWk' + (w.b && w.d * 100 < w.b * 80 ? ' hi' : ''));
+      ciEl_(row, 'div', w.label, 'ciWl');
+      var c = ciEl_(row, 'div', null, 'ciWc');
+      ciEl_(c, 'div', w.d + ' of ' + w.b + 'h done \u00b7 late/no-show ' + w.ln + ' \u00b7 off ' + w.off + ' (' + w.off24 + ' in last 24h) \u00b7 unmarked ' + w.unm + (w.added ? ' \u00b7 added ' + w.added : ''));
+      if (w.groups.length) { var g = ciEl_(c, 'div'); w.groups.forEach(function (x) { ciEl_(g, 'span', x[1] + '\u00d7 ' + x[0], 'ciChip'); }); }
+    });
+    ciNote_(b);
+  }
+  function ciNote_(host) {
+    var n = ciEl_(host, 'p', null, 'sub');
+    n.appendChild(document.createElement('b')).textContent = 'Read it as a signal, not a score. ';
+    n.appendChild(document.createTextNode('Done / booked = hours marked Present, Late or excused, over hours booked in the first submission each week (Morning 5h, Afternoon 5h, Night 3h; Team Performance uses the latest submission, so its booked hours can differ). Over 100% means shifts were added. Off in last 24h = taken off inside a day of the shift, or after it started. Reasons are shown as groups only. Orange = some, red = a lot. '));
+    n.appendChild(document.createElement('b')).textContent = 'Limits. ';
+    n.appendChild(document.createTextNode('Allocation data starts 2 Nov. Shifts with no mark at all are counted as unknown. Only shifts up to yesterday count. Dash = no bookings.'));
+  }
+  function ciRender_(r) {
+    var b = $('ciBody'); b.innerHTML = '';
+    if (!r || r.allowed !== true) { $('ciCard').style.display = 'none'; return; }
+    ciData = r;
+    var sel = ciOpenName && (r.people || []).filter(function (x) { return x.name === ciOpenName; })[0];
+    if (sel) return ciRenderDetail_(sel);
+    ciEl_(b, 'p', r.label + ' \u00b7 ' + r.startNice + ' to ' + r.endNice + ' \u00b7 lowest follow-through first', 'sub');
+    if (!(r.people || []).length) { ciEl_(b, 'p', 'Nobody has a scheduled shift in this period.', 'sub'); ciNote_(b); return; }
+    var t = ciEl_(b, 'table', null, 'ciTable'), hd = ciEl_(ciEl_(t, 'thead'), 'tr');
+    ['Person', 'Done / booked', 'Late + no-show', 'Off in last 24h', 'Added by allocator'].forEach(function (h) { ciEl_(hd, 'th', h); });
+    var tb = ciEl_(t, 'tbody');
+    r.people.forEach(function (p) {
+      var tr = ciEl_(tb, 'tr'), td = ciEl_(tr, 'td');
+      var nb = ciEl_(td, 'button', ciTitle_(p.name), 'ciName'); nb.type = 'button';
+      nb.onclick = function () { ciOpenName = p.name; ciRenderDetail_(p); };
+      ciCell_(tr, p.pct === null ? '-' : p.pct + '%', ciPctClass_(p.pct), p.pct === null ? '' : p.d + '/' + p.b + 'h');
+      ciCell_(tr, p.ln ? String(p.ln) : '\u00b7', ciLnClass_(p.ln));
+      ciCell_(tr, p.off24 ? String(p.off24) : '\u00b7', ciOffClass_(p.off24));
+      ciCell_(tr, p.added ? String(p.added) : '\u00b7', '');
+    });
+    ciEl_(b, 'p', 'Tap a name for the week-by-week detail.', 'sub');
+    ciNote_(b);
+  }
+  function ciLoad_() {
+    var seq = ++ciSeq;
+    Array.prototype.forEach.call($('ciPeriods').children, function (x) { x.className = 'ghost' + (x.getAttribute('data-p') === ciPeriod ? ' on' : ''); });
+    run('getCheckinAudit', [token, ciPeriod], function (r) { if (seq === ciSeq) ciRender_(r); },
+      function (e) { if (seq === ciSeq) { $('ciBody').innerHTML = ''; ciEl_($('ciBody'), 'p', 'Could not load. Tap a period to retry.', 'sub'); } });
+  }
+  function ciAsk_() {
+    if (ciAsked) return; ciAsked = true;
+    run('getCheckinAuditAccess', [token], function (r) {
+      ciAllowed = !!(r && r.allowed === true);
+      $('ciCard').style.display = ciAllowed ? '' : 'none';
+      if (!ciAllowed) return;
+      $('ciOpen').onclick = function () {
+        var open = $('ciPanel').style.display === 'none';
+        $('ciPanel').style.display = open ? '' : 'none'; $('ciOpen').setAttribute('aria-expanded', open ? 'true' : 'false');
+        if (open) { ciOpenName = ''; ciLoad_(); }
+      };
+      Array.prototype.forEach.call($('ciPeriods').children, function (x) {
+        x.onclick = function () { ciPeriod = x.getAttribute('data-p'); ciOpenName = ''; ciLoad_(); };
+      });
+    }, function () { ciAsked = false; $('ciCard').style.display = 'none'; });
   }
 
   function loadMonthRep() {
