@@ -118,6 +118,9 @@
           background:var(--field); cursor:pointer; user-select:none;
           display:flex; flex-direction:column; justify-content:space-between; }
   .chip small { display:block; font-size:11px; color:var(--muted); margin-top:auto; }
+  .chip.locked { background:#eee; color:#888; border-color:#ddd; cursor:not-allowed; }
+  .chip.locked small { color:#888; }
+  #setterNote { min-height:44px; margin:0 0 10px; }
   .chip[aria-pressed=true] { background:var(--navy); border-color:var(--navy); color:#fff; }
   .chip[aria-pressed=true] small { color:#c9d4ea; }
   .bookingShiftPick { flex:1 1 calc(50% - 4px); min-width:220px; }
@@ -754,6 +757,7 @@
     <div class="card">
       <h2>Booth shifts</h2>
       <p class="sub">Choose your shifts. Night runs Tuesday–Saturday.</p>
+      <div id="setterNote" class="note warn" hidden></div>
       <div id="grid"></div>
     </div>
     <div class="card">
@@ -980,13 +984,13 @@
 
   <div id="freshness" class="note warn" role="status" aria-live="polite">Opening Booth Shifts…</div>
   <div id="boot" class="spin">Loading…</div>
-  <div class="buildTag" id="buildTag">Shell 2026-12-03.1</div>
+  <div class="buildTag" id="buildTag">Shell 2026-12-05.1</div>
 </div>
 
 <script>
   const API_URL = 'https://script.google.com/macros/s/AKfycbyiA8xoLRbZkSuDycRHxJHqOEwtIsXdvoeXqZz6dMBvA1VASk30wpRmhG9jJWY3RJM1MA/exec?api=1';
-  const SHELL_VERSION = '2026-12-03.1';
-  const CACHE_VERSION = 'booth-booking-v1';
+  const SHELL_VERSION = '2026-12-05.1';
+  const CACHE_VERSION = 'booth-booking-v2';
   const CACHE_KEY = 'booth.cache.booking.v1';
   var SSO_HANDOFF = '', EXPECTED_PERSON_ID = '', EXPECTED_CACHE_IDENTITY = '';
   (function readHandoffFragment_() {
@@ -1336,6 +1340,19 @@
       ? 'School exams Tuesday and Thursday' : 'Leaving Saturday afternoon at 6pm';
   }
 
+  /* Setter (not yet Closer): Mon/Sat/Sun shifts are locked unless already booked (kept). Server enforces too. */
+  var setterKept = {};
+  function setterLocked_(day, shift) {
+    var sb = data && data.setterBlock;
+    if (!sb || (sb.days || []).indexOf(day) < 0) return false;
+    return ((setterKept[day]) || []).indexOf(shift) < 0;
+  }
+  function renderSetterNote_(d) {
+    var n = $('setterNote'); if (!n) return;
+    if (d.setterBlock) { n.textContent = '\uD83D\uDD12 ' + d.setterBlock.message; n.hidden = false; }
+    else { n.textContent = ''; n.hidden = true; }
+  }
+
   function grid(host, picked, store_) {
     host.innerHTML = '';
     if (store_ === 'booth') shiftRemarkInputs = [];
@@ -1378,6 +1395,12 @@
         var selected = (picked[d.day] || []).indexOf(s) >= 0;
         b.setAttribute('aria-pressed', selected ? 'true' : 'false');
         b.innerHTML = s + '<small>' + data.shiftTimes[s] + '</small>';
+        var lockedChip = store_ === 'booth' && setterLocked_(d.day, s);
+        if (lockedChip) {
+          b.className = 'chip locked';
+          b.setAttribute('aria-disabled', 'true');
+          b.innerHTML = '\uD83D\uDD12 ' + s + '<small>' + data.shiftTimes[s] + ' \u00b7 Closers only</small>';
+        }
         var slot = null, input = null, arrive = null, leave = null;
         if (store_ === 'booth') {
           slot = document.createElement('div');
@@ -1464,6 +1487,7 @@
           shiftRemarkInputs.push(arrive); shiftRemarkInputs.push(leave);
         }
         b.onclick = function () {
+          if (lockedChip) return;
           var list = picked[d.day] || (picked[d.day] = []);
           var i = list.indexOf(s);
           if (i >= 0) list.splice(i, 1); else list.push(s);
@@ -1625,6 +1649,8 @@
   function render(d) {
     data = d;
     picks = d.current.Booth || {};
+    setterKept = JSON.parse(JSON.stringify(d.current.Booth || {}));
+    renderSetterNote_(d);
     shiftNotes = d.shiftNotes || {};
     shiftArrivals = {};   // old 'latest arrival' minutes are never re-sent; exact times replace them
     shiftClock = JSON.parse(JSON.stringify(d.shiftClock || {}));
