@@ -998,7 +998,7 @@
 
 <script>
   const API_URL = 'https://script.google.com/macros/s/AKfycbyPzSp6MnZawHioc_qWsbGfEAvxT61jYtLV-dHsbfysj_rDVhw0mL7WtvsxxNW7L71k/exec?api=1';
-  const SHELL_VERSION = '2026-12-02.1';
+  const SHELL_VERSION = '2026-12-05.1';
   const CACHE_VERSION = 'booth-booking-v1';
   const CACHE_KEY = 'booth.cache.booking.v1';
   var SSO_HANDOFF = '', EXPECTED_PERSON_ID = '', EXPECTED_CACHE_IDENTITY = '';
@@ -1344,6 +1344,7 @@
     // here - `data.target` is a number off the server - so there is nothing to escape.
     $('noteSub').innerHTML = need
       ? 'Under ' + data.target + 'h. <strong>Add a valid reason.</strong> “NA” and “Nil” are not accepted.'
+        + (count(picks).n === 0 ? ' No shifts this week? A reason like “On exchange” saves it.' : '')
       : 'This appears on every booked shift. Use the small shift boxes for one day only.';
     $('note').placeholder = need
       ? 'School exams Tuesday and Thursday' : 'Leaving Saturday afternoon at 6pm';
@@ -1692,8 +1693,9 @@
     markAckMissing_('');
     var why = $('weekNoteWrap').style.display === 'none' ? '' : $('note').value.trim();
     if (count(picks).h < data.target && !why) {
-      $('err').textContent = 'You are under the ' + data.target
-        + 'h minimum. Say why in the note box.';
+      $('err').textContent = count(picks).n === 0
+        ? 'No shifts? Say why in the note box, e.g. On exchange.'
+        : 'You are under the ' + data.target + 'h minimum. Say why in the note box.';
       $('note').focus();
       return;
     }
@@ -1710,10 +1712,14 @@
     var self = this;
     var timesText = bookingTimesSummary_();
     writeRun_('saveBooking', [token, picks, why, $('ack').checked, $('ack2').checked, shiftNotes, shiftArrivals, shiftClock],
-      function (r) { return 'Booking (' + r.saved + ' shifts)' + (timesText ? ' with your arrival and leaving times' : ''); }, function (r) {
+      function (r) { return r.noShifts ? 'No shifts this week: ' + r.reason : 'Booking (' + r.saved + ' shifts)' + (timesText ? ' with your arrival and leaving times' : ''); }, function (r) {
         self.disabled = false;
-        $('saved').innerHTML = '<div class="note ok">Saved \u2713 Booking — ' + r.saved
-          + ' shifts.' + (timesText ? ' Your times: ' + timesText + '.' : '') + ' You can change this until the deadline.</div>';
+        var savedBox = $('saved'), okNote = document.createElement('div');
+        okNote.className = 'note ok';
+        okNote.textContent = r.noShifts   // reason is typed by a person: text node, never HTML
+          ? 'Saved \u2713 No shifts this week: ' + r.reason + '. You can change this until the deadline.'
+          : 'Saved \u2713 Booking — ' + r.saved + ' shifts.' + (timesText ? ' Your times: ' + timesText + '.' : '') + ' You can change this until the deadline.';
+        savedBox.innerHTML = ''; savedBox.appendChild(okNote);
         showEmailNotice_(r);
       }, function (e) { $('err').textContent = e.message; markAckMissing_(e.message); self.disabled = false; });
   };
