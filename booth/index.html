@@ -143,6 +143,26 @@
   .boothWeekSwitch button { width:100%; min-width:0; min-height:44px; padding:8px 6px;
                             white-space:nowrap; font-size:13px; }
   .boothWeekSwitch button[aria-pressed="true"] { background:var(--navy); color:#fff; border-color:var(--navy); }
+
+  /* Away until <date> (5 Dec 2026). Every box has a fixed height and hides with visibility, so nothing moves when it
+     opens, saves or fails (Paging-controls rule); the status line is the existing reserved #writeStatus slot. */
+  .awayFields { height:312px; margin:8px 0 0; visibility:hidden; display:block; }
+  .awayFields.on { visibility:visible; }
+  .awayFields label { display:block; margin:8px 0 3px; font-size:13px; color:var(--muted); }
+  .awayFields select, .awayFields input { width:100%; box-sizing:border-box; padding:11px 12px; border:1px solid var(--line); border-radius:9px; font-size:16px; }
+  .awayNoteRow { height:70px; visibility:hidden; }
+  .awayNoteRow.on { visibility:visible; }
+  .awayState { height:24px; margin:8px 0 0; font-weight:700; color:var(--ok); }
+  .awayBtns { display:grid; height:48px; margin:6px 0 0; }
+  .awayBtns button { grid-area:1 / 1; visibility:hidden; }
+  .awayBtns button.on { visibility:visible; }
+  @media (min-width:900px) {
+    .awayFields { height:150px; display:grid; grid-template-columns:repeat(3, 1fr); column-gap:12px; align-content:start; }
+    .awayFields > div { min-width:0; }
+    .awayNoteRow { grid-column:1 / -1; height:70px; }
+  }
+  .awayOpsList { min-height:24px; margin:8px 0; font-size:14px; }
+  .awayOpsList div { padding:3px 0; border-bottom:1px solid var(--line); }
   .bar { position:sticky; bottom:0; background:var(--barbg); padding:12px 0;
          border-top:1px solid var(--line); display:flex; align-items:center; gap:12px; }
   .bar .tally { font-size:13px; color:var(--muted); }
@@ -764,6 +784,17 @@
       <div class="note info nextOpenSlot" id="nextOpenBooking" style="visibility:hidden" aria-hidden="true"></div>
       <div id="saved"></div>
     </div>
+    <div class="card" id="awayCard" style="display:none">
+      <label class="ack"><input type="checkbox" id="awayTick"><span>I'll be away for several weeks</span></label>
+      <div class="awayFields" id="awayFields">
+        <div><label for="awayCat">Why</label><select id="awayCat"></select></div>
+        <div><label for="awayStart">Starts</label><select id="awayStart"></select></div>
+        <div><label for="awayBack">Back on</label><input type="date" id="awayBack"></div>
+        <div class="awayNoteRow" id="awayNoteRow"><label for="awayNote">Note (optional)</label><input id="awayNote" type="text" maxlength="80" placeholder="Short note"></div>
+      </div>
+      <div class="awayState" id="awayState" role="status" aria-live="polite"></div>
+      <div class="awayBtns"><button class="ghost" id="awaySave" type="button">Save away</button><button class="ghost" id="awayCancel" type="button">Cancel away</button></div>
+    </div>
     <div class="card">
       <h2>Booth shifts</h2>
       <p class="sub">Choose your shifts. Night runs Tuesday–Saturday.</p>
@@ -959,6 +990,22 @@
       <p></p><button class="ghost" id="oSave">Reopen booking</button>
       </details>
     </div>
+    <div class="card" id="awayOpsCard" data-g="plan" style="display:none">
+      <details>
+      <summary><span class="sumh">Away</span><span class="tag" id="awayOpsCount"></span></summary>
+      <p class="sub">Set, change or end Away for someone. It is recorded against your name.</p>
+      <div class="awayOpsList" id="awayOpsList"></div>
+      <div class="awayFields on" id="awayOpsFields" style="height:auto;display:block">
+        <label for="aoWho">Who</label><select id="aoWho"></select>
+        <label for="aoCat">Why</label><select id="aoCat"></select>
+        <label for="aoStart">Starts</label><select id="aoStart"></select>
+        <label for="aoBack">Back on</label><input type="date" id="aoBack">
+        <div class="awayNoteRow" id="aoNoteRow"><label for="aoNote">Note (optional, Other only)</label><input id="aoNote" type="text" maxlength="80"></div>
+      </div>
+      <p></p><button class="ghost" id="aoSave" type="button">Save away</button> <button class="ghost" id="aoEnd" type="button">End their away</button>
+      <div class="awayOpsList" id="awayHqList" aria-label="HQ away list"></div>
+      </details>
+    </div>
     <div class="card" id="lateCard" data-g="plan" style="display:none">
       <details>
       <summary><span class="sumh">Book for someone</span></summary>
@@ -998,7 +1045,7 @@
 
 <script>
   const API_URL = 'https://script.google.com/macros/s/AKfycbyPzSp6MnZawHioc_qWsbGfEAvxT61jYtLV-dHsbfysj_rDVhw0mL7WtvsxxNW7L71k/exec?api=1';
-  const SHELL_VERSION = '2026-12-05.1';
+  const SHELL_VERSION = '2026-12-05.2';
   const CACHE_VERSION = 'booth-booking-v1';
   const CACHE_KEY = 'booth.cache.booking.v1';
   var SSO_HANDOFF = '', EXPECTED_PERSON_ID = '', EXPECTED_CACHE_IDENTITY = '';
@@ -1286,7 +1333,8 @@
   }
 
   function applyLock() {
-    var on = !!data.locked || !!data.preview;
+    var awayOn = !!(data.away && data.away.coversBookingWeek);
+    var on = !!data.locked || !!data.preview || awayOn;
     $('save').disabled = on;
     $('grid').style.opacity = on ? '.55' : '';
     $('grid').style.pointerEvents = on ? 'none' : '';
@@ -1305,6 +1353,7 @@
       var w = document.createElement('div');
       w.className = 'note warn';
       w.textContent = data.notYetOpen ? 'Bookings have not opened yet.'
+        : awayOn ? 'You are away until ' + data.away.until + '. Cancel your away to book.'
         : data.bookingPenalty ? data.bookingPenalty.message
         : 'Bookings locked. Contact your IC to change.';
       box.appendChild(w);
@@ -1344,7 +1393,6 @@
     // here - `data.target` is a number off the server - so there is nothing to escape.
     $('noteSub').innerHTML = need
       ? 'Under ' + data.target + 'h. <strong>Add a valid reason.</strong> “NA” and “Nil” are not accepted.'
-        + (count(picks).n === 0 ? ' No shifts this week? A reason like “On exchange” saves it.' : '')
       : 'This appears on every booked shift. Use the small shift boxes for one day only.';
     $('note').placeholder = need
       ? 'School exams Tuesday and Thursday' : 'Leaving Saturday afternoon at 6pm';
@@ -1663,6 +1711,7 @@
     $('ack2').checked = !!d.submittedAt;
     tally();
     applyLock();
+    awayRender_(d);
     startCountdown(d);
     // Start the expensive current-week read before opening any tab. loadAttendance reuses this
     // request (or its fresh result), so My week does not pay a second round trip when tapped.
@@ -1693,9 +1742,8 @@
     markAckMissing_('');
     var why = $('weekNoteWrap').style.display === 'none' ? '' : $('note').value.trim();
     if (count(picks).h < data.target && !why) {
-      $('err').textContent = count(picks).n === 0
-        ? 'No shifts? Say why in the note box, e.g. On exchange.'
-        : 'You are under the ' + data.target + 'h minimum. Say why in the note box.';
+      $('err').textContent = 'You are under the ' + data.target
+        + 'h minimum. Say why in the note box.';
       $('note').focus();
       return;
     }
@@ -1712,14 +1760,10 @@
     var self = this;
     var timesText = bookingTimesSummary_();
     writeRun_('saveBooking', [token, picks, why, $('ack').checked, $('ack2').checked, shiftNotes, shiftArrivals, shiftClock],
-      function (r) { return r.noShifts ? 'No shifts this week: ' + r.reason : 'Booking (' + r.saved + ' shifts)' + (timesText ? ' with your arrival and leaving times' : ''); }, function (r) {
+      function (r) { return 'Booking (' + r.saved + ' shifts)' + (timesText ? ' with your arrival and leaving times' : ''); }, function (r) {
         self.disabled = false;
-        var savedBox = $('saved'), okNote = document.createElement('div');
-        okNote.className = 'note ok';
-        okNote.textContent = r.noShifts   // reason is typed by a person: text node, never HTML
-          ? 'Saved \u2713 No shifts this week: ' + r.reason + '. You can change this until the deadline.'
-          : 'Saved \u2713 Booking — ' + r.saved + ' shifts.' + (timesText ? ' Your times: ' + timesText + '.' : '') + ' You can change this until the deadline.';
-        savedBox.innerHTML = ''; savedBox.appendChild(okNote);
+        $('saved').innerHTML = '<div class="note ok">Saved \u2713 Booking — ' + r.saved
+          + ' shifts.' + (timesText ? ' Your times: ' + timesText + '.' : '') + ' You can change this until the deadline.</div>';
         showEmailNotice_(r);
       }, function (e) { $('err').textContent = e.message; markAckMissing_(e.message); self.disabled = false; });
   };
@@ -1945,9 +1989,9 @@
         var handled = failed && failed(error) === true;
         finishKey(false, error);
         if (handled) { next(); return; }
-        var failReason = fn === 'saveBooking' ? saveFailReason_(error) : ''; if (reason) failReason = reason;
+        var failReason = /^(saveBooking|saveAway|cancelAway|saveAwayFor|endAwayFor)$/.test(fn) ? saveFailReason_(error) : ''; if (reason) failReason = reason;
         setWriteStatus_('error', label, attempt, failReason, !!reason);
-        if (fn === 'saveBooking') scrollToWriteStatus_();
+        if (/^(saveBooking|saveAway|cancelAway)$/.test(fn)) scrollToWriteStatus_();
         if (!failed) $('err').textContent = (error && error.message) ? error.message : String(error || 'Could not save.');
         if (queued && q.held && !q.jobs.length) { var h = q.held; q.held = null; h.after(h.result); }
         next();
@@ -3014,6 +3058,124 @@
     setTimeout(function () { self.disabled = false; }, 8000);
   };
 
+
+  /* ---- Away until <date> (5 Dec 2026): own booking screen. The result is shown only AFTER the server confirms. ---- */
+  var AWAY_MONTHS_ = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  function awayNiceKey_(k) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(k || ''));
+    return m ? Number(m[3]) + ' ' + AWAY_MONTHS_[Number(m[2]) - 1] : '';
+  }
+  function awayFill_(sel, items, keep) {
+    var want = keep === undefined ? sel.value : keep;
+    sel.innerHTML = '';
+    items.forEach(function (it) {
+      var o = document.createElement('option'); o.value = it.value; o.textContent = it.label; sel.appendChild(o);
+    });
+    if (want && items.some(function (it) { return it.value === want; })) sel.value = want;
+  }
+  function awayLimits_(startSel, backIn, starts) {
+    var hit = (starts || []).filter(function (s) { return s.value === startSel.value; })[0] || (starts || [])[0];
+    if (!hit) return;
+    backIn.min = hit.minBack || ''; backIn.max = hit.maxBack || '';
+  }
+  function awayShow_() {
+    var d = window.__awayData || null, a = d && d.away;
+    var card = $('awayCard'); if (!card) return;
+    if (!a) { card.style.display = 'none'; return; }
+    card.style.display = '';
+    var active = !!a.active, ticked = !!$('awayTick').checked && !active;
+    $('awayTick').parentNode.style.visibility = active ? 'hidden' : 'visible';
+    $('awayTick').disabled = !!d.preview;
+    $('awayFields').className = 'awayFields' + (ticked ? ' on' : '');
+    $('awayNoteRow').className = 'awayNoteRow' + (ticked && $('awayCat').value === 'Other' ? ' on' : '');
+    $('awayState').textContent = active ? 'You are away until ' + a.until : '';
+    $('awaySave').className = 'ghost' + (ticked ? ' on' : '');
+    $('awayCancel').className = 'ghost' + (active ? ' on' : '');
+    $('awaySave').disabled = !!d.preview; $('awayCancel').disabled = !!d.preview;
+  }
+  function awayRender_(d) {
+    window.__awayData = d;
+    var a = d && d.away; if (!a) { awayShow_(); return; }
+    if ($('awayCat').options.length !== a.categories.length) awayFill_($('awayCat'), a.categories.map(function (c) { return { value: c, label: c }; }), '');
+    awayFill_($('awayStart'), a.starts.map(function (s) { return { value: s.value, label: s.label }; }));
+    awayLimits_($('awayStart'), $('awayBack'), a.starts);
+    awayShow_();
+  }
+  function awaySaveOwn_() {
+    var d = window.__awayData, a = d && d.away; if (!a) return;
+    var cat = $('awayCat').value, back = $('awayBack').value, self = $('awaySave');
+    $('err').textContent = '';
+    if (!cat) { $('err').textContent = 'Pick why you are away.'; return; }
+    if (!back) { $('err').textContent = 'Pick the date you are back on.'; return; }
+    self.disabled = true;
+    writeRun_('saveAway', [token, cat, back, cat === 'Other' ? $('awayNote').value : '', $('awayStart').value],
+      function (r) { return 'Away until ' + ((r && r.away && r.away.until) || awayNiceKey_(back)) + ': ' + cat; },
+      function (r) { self.disabled = false; $('awayTick').checked = false; data = r; awayRender_(r); applyLock(); },
+      function () { self.disabled = false; });
+  }
+  function awayCancelOwn_() {
+    var self = $('awayCancel'); self.disabled = true;
+    writeRun_('cancelAway', [token], 'Away cancelled',
+      function (r) { self.disabled = false; data = r; awayRender_(r); applyLock(); },
+      function () { self.disabled = false; });
+  }
+  $('awayTick').onchange = awayShow_;
+  $('awayCat').onchange = awayShow_;
+  $('awayStart').onchange = function () { awayLimits_($('awayStart'), $('awayBack'), (window.__awayData.away || {}).starts); };
+  $('awaySave').onclick = awaySaveOwn_;
+  $('awayCancel').onclick = awayCancelOwn_;
+
+  /* Ops / HQ: set, change or end Away for someone. Everyone who can allocate sees WHO is away until when; only HQ gets the
+     category, agency, set-by and days left (the server sends awayList to HQ admins only). */
+  function awayOpsRender_(a) {
+    var card = $('awayOpsCard'); if (!card) return;
+    if (!a || !a.awayStarts) { card.style.display = 'none'; return; }
+    card.style.display = '';
+    var st = a.awayStarts;
+    if ($('aoWho').options.length < 2) awayFill_($('aoWho'), [{ value: '', label: '\u2014 pick a person \u2014' }].concat((a.roster || []).map(function (p) { return { value: p.name, label: p.name }; })), '');
+    if ($('aoCat').options.length !== st.categories.length) awayFill_($('aoCat'), st.categories.map(function (c) { return { value: c, label: c }; }), '');
+    var starts = [{ value: 'next', label: st.next.label, minBack: st.next.minBack, maxBack: st.next.maxBack },
+                  { value: 'current', label: st.current.label, minBack: st.current.minBack, maxBack: st.current.maxBack }];
+    window.__awayOpsStarts = starts;
+    awayFill_($('aoStart'), starts);
+    awayLimits_($('aoStart'), $('aoBack'), starts);
+    $('aoNoteRow').className = 'awayNoteRow' + ($('aoCat').value === 'Other' ? ' on' : '');
+    $('awayOpsCount').textContent = (a.awayDates || []).length ? String(a.awayDates.length) : '';
+    var host = $('awayOpsList'); host.innerHTML = '';
+    (a.awayDates || []).forEach(function (x) {
+      var row = document.createElement('div'); row.textContent = x.name + ' \u00b7 Away until ' + x.backOn; host.appendChild(row);
+    });
+    var hq = $('awayHqList'); hq.innerHTML = '';
+    if (a.awayList) {
+      a.awayList.forEach(function (x) {
+        var row = document.createElement('div');
+        row.textContent = x.name + ' \u00b7 ' + x.agency + ' \u00b7 ' + x.category + (x.note ? ' (' + x.note + ')' : '') + ' \u00b7 back ' + x.backOn + ' \u00b7 set by ' + x.setBy + ' \u00b7 ' + x.daysLeft + ' days left';
+        hq.appendChild(row);
+      });
+    }
+  }
+  $('aoCat').onchange = function () { $('aoNoteRow').className = 'awayNoteRow' + ($('aoCat').value === 'Other' ? ' on' : ''); };
+  $('aoStart').onchange = function () { awayLimits_($('aoStart'), $('aoBack'), window.__awayOpsStarts); };
+  $('aoSave').onclick = function () {
+    var self = this, who = $('aoWho').value, cat = $('aoCat').value, back = $('aoBack').value;
+    if (!who) { $('err').textContent = 'Pick a person first.'; return; }
+    if (!cat) { $('err').textContent = 'Pick why they are away.'; return; }
+    if (!back) { $('err').textContent = 'Pick the date they are back on.'; return; }
+    $('err').textContent = ''; self.disabled = true;
+    writeRun_('saveAwayFor', [token, who, cat, back, cat === 'Other' ? $('aoNote').value : '', $('aoStart').value, allocWeek],
+      function () { return who + ' away until ' + awayNiceKey_(back); },
+      function (a) { self.disabled = false; $('aoWho').value = ''; $('aoBack').value = ''; $('aoNote').value = ''; renderAll(a); },
+      function () { self.disabled = false; });
+  };
+  $('aoEnd').onclick = function () {
+    var self = this, who = $('aoWho').value;
+    if (!who) { $('err').textContent = 'Pick a person first.'; return; }
+    $('err').textContent = ''; self.disabled = true;
+    writeRun_('endAwayFor', [token, who, allocWeek], 'Away ended for ' + who,
+      function (a) { self.disabled = false; $('aoWho').value = ''; renderAll(a); },
+      function () { self.disabled = false; });
+  };
+
   function renderLate(a) {
     $('lateCard').style.display = '';
     $('lateSub').textContent = a.locked
@@ -3779,6 +3941,7 @@
       renderOpsActions(a);
       renderReopen(a);
       renderLate(a);
+      awayOpsRender_(a);
     } else {
       $('lateApprovalCard').style.display = 'none';
       $('approvalsCard').style.display = 'none';
@@ -3786,6 +3949,7 @@
       $('opsActionCard').style.display = 'none';
       $('openCard').style.display = 'none';
       $('lateCard').style.display = 'none';
+      $('awayOpsCard').style.display = 'none';
     }
     renderBooths(a);
     renderAlloc(a);
