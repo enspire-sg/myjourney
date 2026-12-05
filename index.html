@@ -1403,7 +1403,7 @@ body.bg-modal-open{ overflow: hidden; }
   /* Build stamp. iPhone Home Screen apps can keep an old copy of this page for minutes after a
    * publish, so each open compares itself with version.txt (never cached) and reloads once if it is
    * behind. The stamp is also shown under the page so a screenshot says which build it was. */
-  const BUILD='2026-12-05.2';
+  const BUILD='2026-12-05.3';
   (function selfUpdate_(){
     try{
       fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():null;}).then(function(v){
@@ -5542,6 +5542,13 @@ function titleHtml(it){ if(guideIndex[it.id])return '<a href="#" data-guide="'+e
     function egRunWeekday(r) { return egEvery(r).replace(/^Every\s+/i, ''); }
     // "9am - 6pm" -> "9am-6pm": no spaces round the dash (Li Wei, 26 Nov 2026)
     function egTimeNorm(t) { return String(t == null ? '' : t).trim().replace(/\s*[-\u2013\u2014]\s*/g, '-'); }
+    // Closing question (Li Wei, 5 Dec 2026). count = ticked options, anySlots = some option shows 'N slots left'.
+    function egClosingLine(count, anySlots) {
+      const one = count === 1;
+      return (anySlots ? 'As there\u2019s limited slots left - ' : '') + (anySlots
+        ? (one ? 'would you like me to help you secure a slot for this one?' : 'which *option* would you like me to help you secure a slot for?')
+        : (one ? 'Would you like me to help you secure a slot for this one?' : 'Which *option* would you like me to help you secure a slot for?')) + ' \uD83D\uDE01';
+    }
     function egMessage(courseName, groups) {
       const lines = ['Here\u2019s our updated classes for: \uD83D\uDC47\uD83C\uDFFB', '', '\u2728 *' + courseName + '* \u2728', ''];
       const runs = [];
@@ -5556,7 +5563,7 @@ function titleHtml(it){ if(guideIndex[it.id])return '<a href="#" data-guide="'+e
         lines.push('');
       });
       lines.push(shared ? 'Time: ' + times[0] + ' (Breaks & Refreshments included)' : '(Breaks & Refreshments included)', '');
-      lines.push('As there\u2019s limited slots left - which *option* would you like me to help you secure a slot for? \uD83D\uDE01');
+      lines.push(egClosingLine(runs.length, runs.some(x => x.r.slots <= 5)));
       return lines.join('\n');
     }
     // ---- Weekday / Weekend + "TTAI + MPC" pairs (2 Dec 2026). Pure helpers. ----
@@ -5623,11 +5630,11 @@ function titleHtml(it){ if(guideIndex[it.id])return '<a href="#" data-guide="'+e
         lines.push('');
       });
       lines.push(shared ? 'Time: ' + times[0] + ' (Breaks & Refreshments included)' : '(Breaks & Refreshments included)', '');
-      lines.push('As there\u2019s limited slots left - which *option* would you like me to help you secure a slot for? \uD83D\uDE01');
+      lines.push(egClosingLine((pairs || []).length, (pairs || []).some(p => Math.min(p.a.slots, p.b.slots) <= 5)));
       return lines.join('\n');
     }
     window.BellsClassesLogic_ = { egDate, egWeekday, egDates, egMonthKey, egMonths, egStamp, egStale_, egTodaySgt, egSlotsClass,
-      egSlotsText, egEvery, egOpenRuns, egKm, egRankVenues, egHiddenText, egFirstOpenVenue, egEarliestMonth, egKmText, egGeocodeUrls, egGeocode, egGroups, egMessage, egRunWeekday,
+      egSlotsText, egEvery, egOpenRuns, egKm, egRankVenues, egHiddenText, egFirstOpenVenue, egEarliestMonth, egKmText, egGeocodeUrls, egGeocode, egGroups, egMessage, egClosingLine, egRunWeekday,
       egClassTime, egTimeNorm, VENUES, CLASSES_BY_COURSE,
       EG_PAIR, EG_PAIR_GAP_MAX, EG_PAIR_PAGE, egDayNum, egGapDays, egIsPairCourse, egDayKind, egByDay, egDatePlain, egDatesPlain, egLastDate, egPairRuns, egPairs, egPairSlotsText, egPairMessage, egMergedDates };
     /* EG_CLASSES_LOGIC_END */
