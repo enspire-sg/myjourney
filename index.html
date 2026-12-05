@@ -359,10 +359,11 @@ body.bg-modal-open{ overflow: hidden; }
 #bells .bg-cls-hidden:empty{ display: none; }
 #bells .bg-cls-count{ margin: 10px 0 2px; font-size: .88rem; color: var(--bg-muted); min-height: 42px; }
 #bells .bg-cls-hint{ margin: 0 0 8px; font-size: .8rem; color: var(--bg-muted); min-height: 58px; }
-#bells .bg-cls-pairline{ display: flex; gap: 10px; align-items: flex-start; margin-top: 8px; }
+#bells .bg-cls-pairrow{ display: flex; gap: 10px; align-items: flex-start; margin-top: 8px; }
+#bells .bg-cls-pairrow + .bg-cls-pairrow{ padding-top: 8px; border-top: 1px solid #d5e0ec; }
 #bells .bg-cls-tag{ flex: 0 0 54px; text-align: center; padding: 5px 0; border-radius: 10px; background: #e6edf6; color: var(--bg-navy-2); font-size: .8rem; font-weight: 800; }
-#bells .bg-cls-pairline > div{ min-width: 0; }
-#bells .bg-cls-pairline .bg-cls-dates{ margin-top: 0; font-weight: 700; }
+#bells .bg-cls-pairrow > div{ min-width: 0; flex: 1 1 auto; }
+#bells .bg-cls-pairrow .bg-cls-dates{ margin-top: 0; font-size: .95rem; }
 #bells .bg-cls-enrols{ display: flex; gap: 8px; margin-top: 10px; }
 #bells .bg-cls-enrols .bg-cls-enrol{ flex: 1 1 0; width: auto; margin: 0; min-width: 0; white-space: nowrap; font-size: .9rem; line-height: 44px; min-height: 44px; }
 #bells .bg-cls-row{ display: flex; gap: 10px; align-items: flex-start; margin: 8px 0; padding: 11px 10px; border: 2px solid #d5e0ec; border-radius: 14px; background: #f6f9fc; }
@@ -373,14 +374,15 @@ body.bg-modal-open{ overflow: hidden; }
 #bells .bg-cls-tick input:checked::after{ content: ''; width: 6px; height: 12px; margin-top: -2px; border: solid #fff; border-width: 0 3px 3px 0; transform: rotate(45deg); }
 #bells .bg-cls-tick input:focus-visible{ outline: 3px solid #f5c14f; outline-offset: 2px; border-color: var(--bg-navy-2); box-shadow: none; }
 #bells .bg-cls-order{ margin-top: 10px; font-size: .88rem; font-weight: 800; color: #1b7a42; }
-#bells .bg-cls-pairline .bg-slots{ margin-top: 1px; }
-#bells .bg-cls-pairline .bg-cls-dates{ font-size: .92rem; }
+#bells .bg-cls-pairrow .bg-slots{ margin-top: 2px; font-size: .8rem; white-space: normal; }
 #bells .bg-cls-more{ display: flex; align-items: center; justify-content: center; min-height: 56px; margin: 4px 0 0; }
 #bells .bg-cls-morebtn{ width: 100%; min-height: 46px; border: 2px solid var(--bg-navy-2); border-radius: 12px; background: #fff; color: var(--bg-navy-2); font: inherit; font-weight: 800; cursor: pointer; }
 #bells .bg-cls-morebtn:disabled{ cursor: default; }
 #bells .bg-cls-main{ flex: 1 1 auto; min-width: 0; }
 #bells .bg-cls-top{ display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
 #bells .bg-cls-top b{ color: var(--bg-navy-2); font-size: 1rem; }
+#bells .bg-cls-pair .bg-cls-top b{ font-size: 1.15rem; }
+#bells .bg-cls-pair .bg-cls-top .bg-slots{ flex: 0 0 auto; }
 #bells .bg-slots{ font-size: .84rem; font-weight: 800; white-space: nowrap; }
 #bells .bg-slots.green{ color: #1b7a42; } #bells .bg-slots.orange{ color: #c26a00; } #bells .bg-slots.red{ color: #c0392b; }
 #bells .bg-cls-dates{ margin-top: 3px; font-size: .95rem; line-height: 1.4; overflow-wrap: anywhere; }
@@ -1403,7 +1405,7 @@ body.bg-modal-open{ overflow: hidden; }
   /* Build stamp. iPhone Home Screen apps can keep an old copy of this page for minutes after a
    * publish, so each open compares itself with version.txt (never cached) and reloads once if it is
    * behind. The stamp is also shown under the page so a screenshot says which build it was. */
-  const BUILD='2026-12-05.3';
+  const BUILD='2026-12-05.4';
   (function selfUpdate_(){
     try{
       fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():null;}).then(function(v){
@@ -5609,6 +5611,9 @@ function titleHtml(it){ if(guideIndex[it.id])return '<a href="#" data-guide="'+e
     function egPairs(data, todayIso) {
       return egPairRuns(egOpenRuns(data, EG_PAIR.first.course, todayIso), egOpenRuns(data, EG_PAIR.second.course, todayIso));
     }
+    // Pair card text (5 Dec 2026): order line and per-course sessions line.
+    function egPairOrderText(p) { return 'Do ' + p.la + ' first, then ' + p.lb; }
+    function egSessionsLine(x) { const n = (x.dates || []).length; return n + (n === 1 ? ' session' : ' sessions') + ' \u00b7 ' + egSlotsText(x.slots); }
     function egPairSlotsText(p) { return p.la + ' ' + p.a.slots + ' / ' + p.lb + ' ' + p.b.slots; }
     // Bundle message (Li Wei, 5 Dec 2026): TTAI + MPC read as ONE course. Per option: one merged, de-duplicated, ascending date list.
     function egMergedDates(a, b) {
@@ -5636,7 +5641,7 @@ function titleHtml(it){ if(guideIndex[it.id])return '<a href="#" data-guide="'+e
     window.BellsClassesLogic_ = { egDate, egWeekday, egDates, egMonthKey, egMonths, egStamp, egStale_, egTodaySgt, egSlotsClass,
       egSlotsText, egEvery, egOpenRuns, egKm, egRankVenues, egHiddenText, egFirstOpenVenue, egEarliestMonth, egKmText, egGeocodeUrls, egGeocode, egGroups, egMessage, egClosingLine, egRunWeekday,
       egClassTime, egTimeNorm, VENUES, CLASSES_BY_COURSE,
-      EG_PAIR, EG_PAIR_GAP_MAX, EG_PAIR_PAGE, egDayNum, egGapDays, egIsPairCourse, egDayKind, egByDay, egDatePlain, egDatesPlain, egLastDate, egPairRuns, egPairs, egPairSlotsText, egPairMessage, egMergedDates };
+      EG_PAIR, EG_PAIR_GAP_MAX, EG_PAIR_PAGE, egDayNum, egGapDays, egIsPairCourse, egDayKind, egByDay, egDatePlain, egDatesPlain, egLastDate, egPairRuns, egPairs, egPairOrderText, egSessionsLine, egPairSlotsText, egPairMessage, egMergedDates };
     /* EG_CLASSES_LOGIC_END */
 
     /* EG_CLASSES_UI_BEGIN */
@@ -5781,11 +5786,11 @@ function titleHtml(it){ if(guideIndex[it.id])return '<a href="#" data-guide="'+e
         const on = egState.ticks.indexOf(r.key) >= 0;
         const tick = owc ? '' : '<label class="bg-cls-tick"><input type="checkbox" data-cls-tick="' + egEsc(r.key) + '"' + (on ? ' checked' : '') + ' aria-label="' + (pairView ? 'Select this pair' : 'Select this class') + '"></label>';
         if (pairView) {
-          const line = (label, x) => '<div class="bg-cls-pairline"><span class="bg-cls-tag">' + egEsc(label) + '</span><div><div class="bg-cls-dates">' + egEsc(egDatePlain(x.dates[0]) + ' to ' + egDatePlain(egLastDate(x.dates))) + '</div><div class="bg-slots ' + egSlotsClass(x.slots) + '">' + egSlotsText(x.slots) + '</div></div></div>';
-          const order = owc ? '' : '<div class="bg-cls-order">Enrol ' + egEsc(r.la) + ' then ' + egEsc(r.lb) + '</div>';
+          const line = (label, x) => '<div class="bg-cls-pairrow"><span class="bg-cls-tag">' + egEsc(label) + '</span><div><div class="bg-cls-dates">' + egEsc(egDates(x.dates)) + '</div><div class="bg-slots ' + egSlotsClass(x.slots) + '">' + egEsc(egSessionsLine(x)) + '</div></div></div>';
+          const order = owc ? '' : '<div class="bg-cls-order">' + egEsc(egPairOrderText(r)) + '</div>';
           const enrol = owc ? '' : '<div class="bg-cls-enrols">' + enrolA(r.a) + 'Enrol ' + egEsc(r.la) + '</a>' + enrolA(r.b) + 'Enrol ' + egEsc(r.lb) + '</a></div>';
           return '<div class="bg-cls-row bg-cls-pair' + (on ? ' on' : '') + (owc ? ' owc' : '') + '">' + tick
-            + '<div class="bg-cls-main"><div class="bg-cls-top"><b>' + egEsc(r.venue.name) + ' \u00b7 ' + egEsc(r.weekday) + 's</b></div>'
+            + '<div class="bg-cls-main"><div class="bg-cls-top"><b>' + egEsc(r.weekday) + '</b><span class="bg-slots ' + egSlotsClass(r.slots) + '">' + egSlotsText(r.slots) + '</span></div><div class="bg-cls-meta">' + egEsc(r.venue.name) + '</div>'
             + line(r.la, r.a) + line(r.lb, r.b) + order + enrol + '</div></div>';
         }
         const enrol = owc ? '' : enrolA(r) + 'Enrol</a>';
