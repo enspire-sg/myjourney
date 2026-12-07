@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<title>My Income</title>
+<style>
+  :root {
+    /* Say how this page is themed, so Chrome does not auto-darken it and invent
+       colours of its own. Declaring it changes nothing in this theme; it stops the
+       browser guessing, and makes native controls match. */
+    color-scheme: light;
+ --navy:#1f3864; --ink:#1155cc; --pale:#e8eef7; --band:#f3f6fb; --final:#e2efda; --pending:#fce8d5; --edit:#fff2cc; --grey:#6b6b6b; --line:#dfe3ea; }
+  * { box-sizing:border-box; }
+  html { scrollbar-gutter:stable; }
+  @supports not (scrollbar-gutter: stable) { html { overflow-y:scroll; } }
+  body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif; background:#f6f7f9; color:#111; font-size:15px; }
+  header { background:var(--navy); color:#fff; padding:14px 16px 10px; position:sticky; top:0; z-index:5; }
+  header h1 { margin:0; font-size:17px; letter-spacing:.5px; }
+  header .who { font-size:12px; opacity:.8; margin-top:2px; }
+  select.person { width:100%; margin-top:8px; padding:9px 10px; border-radius:8px; border:0; font-size:15px; background:#fff; color:#111; }
+  .months { display:flex; gap:6px; overflow-x:auto; padding:10px 12px; background:#fff; border-bottom:1px solid var(--line); scrollbar-width:none; }
+  .months::-webkit-scrollbar { display:none; }
+  .months button { flex:0 0 auto; border:1px solid var(--line); background:#fff; border-radius:999px; padding:6px 12px; font-size:13px; color:#333; }
+  .months button.sel { background:var(--navy); color:#fff; border-color:var(--navy); font-weight:600; }
+  .months button.final { border-style:dashed; }
+  main { padding:12px 12px 90px; max-width:560px; margin:0 auto; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:12px; padding:14px 14px; margin-bottom:12px; }
+  .hero { text-align:center; padding:18px 14px; }
+  .hero .lbl { font-size:13px; color:var(--grey); }
+  .hero .big { font-size:40px; font-weight:800; color:var(--navy); margin:4px 0 2px; }
+  .hero .tag { display:inline-block; font-size:11px; padding:2px 8px; border-radius:999px; margin-bottom:8px; }
+  .tag.pending { background:var(--pending); color:#7a3e00; } .tag.final { background:var(--final); color:#2b5a1e; }
+  .hero .bounds { font-size:12px; color:var(--grey); }
+  .hero .bounds b { color:#333; }
+  .tiles { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+  .tile { background:var(--band); border-radius:10px; padding:10px 8px; text-align:center; }
+  .tile .v { font-size:19px; font-weight:700; color:var(--navy); }
+  .tile .l { font-size:11px; color:var(--grey); margin-top:2px; line-height:1.2; }
+  h2 { font-size:13px; margin:0 0 8px; color:var(--navy); text-transform:uppercase; letter-spacing:.6px; }
+  h2 small { text-transform:none; letter-spacing:0; color:var(--grey); font-weight:normal; font-size:11px; margin-left:6px; }
+  .row { display:flex; justify-content:space-between; align-items:center; padding:7px 0; border-bottom:1px solid #f0f2f5; gap:10px; }
+  .row:last-child { border-bottom:0; }
+  .row .k { color:#333; } .row .k small { display:block; color:var(--grey); font-size:11px; }
+  .row .v { font-weight:600; color:var(--navy); white-space:nowrap; }
+  .row.head { border-top:2px solid var(--navy); margin-top:4px; padding-top:9px; } .row.head .k { font-weight:700; }
+  .sec { font-size:12px; letter-spacing:.04em; text-transform:uppercase; color:#777; margin:14px 0 2px; }
+  .row.bank .v { color:#1a7f37; font-weight:700; }
+  .row.sub .k { padding-left:10px; }
+  .row .v.dim { color:#9e9e9e; font-weight:500; }
+  input.pv { width:110px; text-align:right; font-size:16px; font-weight:700; color:var(--ink); background:var(--edit); border:1px solid #e6d58a; border-radius:8px; padding:7px 8px; }
+  select.wk { width:70px; font-size:15px; font-weight:700; color:var(--ink); background:var(--edit); border:1px solid #e6d58a; border-radius:8px; padding:6px; }
+  .ro { color:#9e9e9e; font-size:13px; }
+  label.chk { display:flex; gap:10px; align-items:center; padding:8px 0; }
+  label.chk input { width:20px; height:20px; }
+  .msg { font-size:12px; color:#1f4e79; font-style:italic; padding:4px 0 0; }
+  .next { margin-top:12px; height:164px; overflow:hidden; }
+  .next .big { font-size:17px; color:#111; line-height:1.3; height:27px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .next .big b { color:var(--navy); font-size:20px; }
+  .next .bar { height:10px; background:var(--band); border-radius:999px; margin:8px 0; overflow:hidden; } .next .bar i { display:block; height:100%; background:var(--navy); border-radius:999px; }
+  .next .why { font-size:13px; color:#333; line-height:1.35; height:56px; overflow:hidden; }
+  .goal .grow { font-size:16px; display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+  .goal input.pv { width:110px; }
+  .goal .gout { min-height:84px; overflow:hidden; margin-top:8px; }
+  .goal .gl1 { font-size:18px; font-weight:700; color:var(--navy); line-height:1.3; }
+  .goal .gl { font-size:13px; color:#333; line-height:1.35; margin-top:2px; }
+  .saved { font-weight:700; color:#2b5a1e; display:inline-block; min-width:70px; }
+  .plansub { font-size:11px; color:var(--grey); margin:-4px 0 6px; }
+  .card > h2 + .row { }
+  details { border-top:1px solid var(--line); }
+  details summary { list-style:none; cursor:pointer; padding:12px 0; font-weight:600; color:var(--navy); display:flex; justify-content:space-between; }
+  details summary::-webkit-details-marker { display:none; }
+  details summary::after { content:"›"; transform:rotate(90deg); color:#999; }
+  details[open] summary::after { transform:rotate(-90deg); }
+  .rules .r { padding:9px 0; border-bottom:1px solid #f0f2f5; }
+  .rules .r .t { font-weight:600; } .rules .r .a { color:var(--navy); font-weight:700; float:right; }
+  .rules .r .d { font-size:12px; color:var(--grey); clear:both; }
+  .rules .h { font-size:12px; color:var(--navy); text-transform:uppercase; letter-spacing:.6px; margin:14px 0 4px; }
+  nav { position:fixed; bottom:0; left:0; right:0; display:flex; background:#fff; border-top:1px solid var(--line); padding-bottom:env(safe-area-inset-bottom); }
+  nav button { flex:1; border:0; background:none; padding:12px 0 10px; font-size:13px; color:#777; }
+  nav button.on { color:var(--navy); font-weight:700; border-top:2px solid var(--navy); }
+  #busy { position:fixed; top:0; left:0; right:0; height:3px; background:linear-gradient(90deg,var(--ink),#8ab4f8); display:none; z-index:9; }
+  .empty { text-align:center; color:var(--grey); padding:40px 16px; line-height:1.5; }
+  .err { background:#fdecea; color:#8a1c1c; padding:10px 12px; border-radius:8px; font-size:13px; margin:12px; }
+  .foot { font-size:11px; color:#9e9e9e; text-align:center; padding:8px 0 0; }
+</style>
+<style>.apps-link{display:none;margin-top:6px;padding:5px 11px;border:1px solid currentColor;border-radius:999px;font-size:.78rem;font-weight:700;text-decoration:none;color:inherit;opacity:.8;align-self:flex-start}.apps-link:not([hidden]){display:inline-block}.apps-link:hover{opacity:1}</style>
+</head>
+<body>
+<div id="busy"></div>
+<header>
+  <h1>MY INCOME</h1>
+  <a id="mjLink" class="apps-link" href="https://enspire-sg.github.io/myjourney/" target="_top" rel="noopener" style="display:inline-block;margin-right:6px">&larr; My Journey</a>
+  <div class="who" id="who">Signing in…</div>
+  <select class="person" id="person" style="display:none"></select>
+</header>
+<div class="months" id="months"></div>
+<main id="main"><div class="empty">Loading…</div></main>
+<nav>
+  <button id="tabIncome" class="on">My income</button>
+  <button id="tabRules">How you get paid</button>
+</nav>
+<script>
+/* Sign-in pass: My Journey sends it in the URL FRAGMENT (#sso=...). Read it, then take it out of the address bar at once
+   (before anything else runs). A fragment is never sent to a server; it is never put in a query string, never logged. */
+var SSO = (function () {
+  var v = '';
+  try {
+    var m = /(?:^#|&)sso=([^&]*)/.exec(String(location.hash || ''));
+    if (m) { try { v = decodeURIComponent(m[1]); } catch (e) { v = m[1]; } }
+  } catch (e) {}
+  try { if (location.hash) history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+  return v;
+})();
+var S = { token: '', people: [], id: null, data: null, sel: 1, tab: 'income', saving: 0, goal: {}, planOpen: false, saved: false };
+var $ = function (id) { return document.getElementById(id); };
+function busy(on) { S.saving += on ? 1 : -1; $('busy').style.display = S.saving > 0 ? 'block' : 'none'; }
+var API_URL = 'https://script.google.com/macros/s/AKfycbxpb8sFfvT8_Xtb3G-euNNObFUKuCCxcsNchEHXP52BWU1tdIs6h0hRiF8_T7s2ddbBgA/exec?api=1';
+function call(fn) {
+  var args = Array.prototype.slice.call(arguments, 1);
+  return fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                          body: JSON.stringify({ fn: fn, args: args }), redirect: 'follow', credentials: 'omit' })
+    .catch(function () { throw new Error('Could not reach My Income. Check your connection and try again.'); })
+    .then(function (response) {
+      return response.text().then(function (text) {
+        var payload; try { payload = JSON.parse(text); } catch (e) { throw new Error('My Income returned an unreadable response.'); }
+        if (!response.ok || !payload || payload.ok !== true) throw new Error(String(payload && payload.error || 'Request failed.'));
+        return payload.result;
+      });
+    });
+}
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+
+// Sign-in: My Journey opens this page with a signed pass in the #fragment; redeem it once, keep only the opaque token (tab memory + sessionStorage).
+var TOKEN_KEY = 'incomeToken';
+function boot() {
+  var saved = ''; try { saved = sessionStorage.getItem(TOKEN_KEY) || ''; } catch (e) {}
+  var p;
+  // An old form-POST link re-sent after a reload carries a used pass; fall back to the token we already hold, and ONLY for that error.
+  if (SSO) { p = call('redeemIncomeHandoff', SSO).catch(function (e) { if (saved && /already been used/.test(String((e && e.message) || e))) return call('resumeIncome', saved); throw e; }); }
+  else if (saved) { p = call('resumeIncome', saved); }
+  else { $('main').innerHTML = '<div class="empty">Open My Income from My Journey.</div>'; return; }
+  busy(true);
+  p.then(function (r) {
+    busy(false);
+    S.token = r.token; try { sessionStorage.setItem(TOKEN_KEY, r.token); } catch (e) {}
+    S.people = r.people;
+    $('who').textContent = r.user ? 'Signed in as ' + r.user : 'Signed in';
+    if (!r.people.length) { $('main').innerHTML = '<div class="empty">No income sheets are available for this account.</div>'; return; }
+    var sel = $('person');
+    var own = r.people.filter(function (p) { return p.own; })[0] || null;
+    // Neutral landing: someone with no sheet of their own (an admin) must pick a person; we never open somebody's income for them.
+    var needPick = !own && r.people.length > 1;
+    sel.innerHTML = (needPick ? '<option value=\"\">Choose a person…</option>' : '') +
+      r.people.map(function (p) { return '<option value=\"' + esc(p.key) + '\">' + esc(p.name) + '</option>'; }).join('');
+    sel.style.display = r.people.length > 1 ? 'block' : 'none';
+    sel.onchange = function () { if (sel.value) load(sel.value); else showPick(); };
+    if (needPick) { sel.value = ''; showPick(); return; }
+    own = own || r.people[0];
+    sel.value = own.key;
+    load(own.key);
+  }).catch(function (e) {
+    busy(false);
+    try { sessionStorage.removeItem(TOKEN_KEY); } catch (x) {}
+    S.token = '';
+    showErr(e);
+  });
+}
+function showPick() { $('main').innerHTML = '<div class="empty">Choose a person above to see their income.</div>'; $('months').innerHTML = ''; }
+function load(key) {
+  S.id = key; busy(true);
+  call('loadMine', S.token, key).then(function (d) { busy(false); S.data = d; if (S.people.length === 1) $('who').textContent = d.name; render(); }).catch(showErr);
+}
+function showErr(e) { busy(false); $('main').insertAdjacentHTML('afterbegin', '<div class="err">' + esc(e && e.message ? e.message : e) + '</div>'); }
+
+function render() {
+  var d = S.data;
+  var m = $('months');
+  m.innerHTML = d.months.map(function (mo, i) {
+    return '<button class="' + (i === S.sel ? 'sel ' : '') + mo.state + '" data-i="' + i + '">' + esc(mo.label) + (mo.state === 'final' ? ' ✓' : '') + '</button>';
+  }).join('');
+  Array.prototype.forEach.call(m.querySelectorAll('button'), function (b) { b.onclick = function () { S.sel = +b.dataset.i; render(); }; });
+  $('tabIncome').className = S.tab === 'income' ? 'on' : ''; $('tabRules').className = S.tab === 'rules' ? 'on' : '';
+  $('main').innerHTML = S.tab === 'income' ? renderIncome(d) : renderRules(d);
+  if (S.tab === 'income') wireInputs();
+}
+
+// NEXTSTEP-BEGIN (pure; tested by tests/nextstep.test.js, which extracts this block)
+function pvNum(v) { var n = parseFloat(String(v == null ? '' : v).replace(/[^0-9.]/g, '')); return isFinite(n) ? n : 0; }
+/* o: { state, ym (yyyymm, 0 unknown), pv (PV submitted this month so far), ent, nextQtr (PV in the quarter
+   before for NEXT month's payout, string or null), nextLabel (next payout month or '') }
+   Returns null (hide) or { top, gap, target, pct, head, why }. Tier moves: this month's PV sets the tier on
+   NEXT month's payout; Gold bonuses are paid for this month. No dollar figure for a tier change (it needs
+   next month's SUV, which is not known yet). */
+function nextStep(o) {
+  if (!o || o.state !== 'current') return null;
+  var pv = pvNum(o.pv), q4 = o.ym >= 202610 && o.ym <= 202612;
+  var hasNext = !!o.nextLabel, qtrTop = o.nextQtr != null && pvNum(o.nextQtr) >= 18000;
+  var steps = q4 ? [[4000, 'Gold bonus: +$300 in your bank this month.'], [6000, 'Gold+ bonus: another +$300 this month (total $600).']]
+                 : [[6000, 'Gold+ bonus: +$400 in your bank this month.']];
+  var tierWhy = function (n) {
+    if (!hasNext || qtrTop) return '';
+    return ' Also lifts your tier on the ' + o.nextLabel + ' payout' + (o.ent ? ' by one step.' : (n === 6000 ? ' to 45%.' : ' to 55%.'));
+  };
+  var all = steps.map(function (s) { return [s[0], s[1] + (s[0] === 6000 ? tierWhy(6000) : '')]; });
+  if (hasNext && !qtrTop) all.push([10000, 'No cash bonus, but your tier on the ' + o.nextLabel + ' payout' + (o.ent ? ' goes up another step.' : ' goes up to 55%.')]);
+  var next = null, prev = 0;
+  for (var i = 0; i < all.length; i++) { if (pv < all[i][0]) { next = all[i]; break; } prev = all[i][0]; }
+  if (!next) return { top: true, gap: 0, target: prev, pct: 100, head: 'You are at the top. Well done!', why: 'Nothing more to unlock this month. Keep submitting.' };
+  var gap = next[0] - pv;
+  return { top: false, gap: gap, target: next[0], pct: Math.max(0, Math.min(100, Math.round(pv / next[0] * 100))),
+           head: gap.toLocaleString('en-US') + ' PV to go', why: 'Reach ' + next[0].toLocaleString('en-US') + ' PV. ' + next[1] };
+}
+// NEXTSTEP-END
+// GOAL-BEGIN (pure; tested by tests/goal.test.js, which extracts this block)
+function moneyNum(v) { var n = parseFloat(String(v == null ? '' : v).replace(/[^0-9.\-]/g, '')); return isFinite(n) ? n : 0; }
+function money(n) { n = Math.round(n); return (n < 0 ? '-$' : '$') + Math.abs(n).toLocaleString('en-US'); }
+function defaultGoal(bank) { var b = Math.max(0, moneyNum(bank)); return Math.floor(b / 500) * 500 + 500; }
+/* o: { goal, bank, subPay (PV submitted this month), done[], pvDone[] (commission and PV completed, every month on screen),
+        gross, net (this month), ym, ent, drop (drop-off share, default 0.3) }
+   $ per PV is read off the sheet: commission on completed classes / PV completed, then x (1 - drop-off) for classes that
+   will not finish, x net/gross for CPF and the fund. The sheet has no learner count or PV-per-learner figure, so this
+   gives PV only - never a made-up number of learners. */
+function goalPlan(o) {
+  var goal = moneyNum(o.goal), bank = moneyNum(o.bank);
+  if (!(goal > 0)) return { state: 'empty', lines: ['Type the monthly amount you want.'] };
+  if (goal <= bank) return { state: 'above', extraBank: 0, extraPv: 0, unlocks: [], lines: ['You are already above ' + money(goal) + ' a month.', 'Estimate: ' + money(bank) + ' in your bank.'] };
+  var sd = 0, sp = 0, i;
+  for (i = 0; i < (o.pvDone || []).length; i++) { var pd = moneyNum(o.pvDone[i]), dn = moneyNum(o.done[i]); if (pd > 0 && dn > 0) { sp += pd; sd += dn; } }
+  var gross = moneyNum(o.gross), net = moneyNum(o.net), drop = o.drop == null ? 0.3 : o.drop;
+  var rate = (sp > 0 && gross > 0 && net > 0) ? (sd / sp) * (1 - drop) * Math.min(1, net / gross) : 0;
+  if (!(rate > 0)) return { state: 'noplan', lines: ['Add a PV plan first.', 'There is no PV with commission on it yet, so a goal cannot be worked out.'] };
+  var gap = goal - bank, extraPv = Math.ceil(gap / rate / 100) * 100, pv = moneyNum(o.subPay), after = pv + extraPv;
+  var q4 = o.ym >= 202610 && o.ym <= 202612;
+  var marks = (q4 ? [[4000, 'Gold bonus (+$300)'], [6000, 'Gold+ bonus (+$300 more)']] : [[6000, 'Gold+ bonus (+$400)']])
+    .concat(o.ent ? [[6000, 'a higher tier'], [10000, 'a higher tier']] : [[6000, 'tier 45%'], [10000, 'tier 55%']]);
+  var unlocks = [];
+  marks.forEach(function (m) { if (pv < m[0] && after >= m[0]) unlocks.push(m[0].toLocaleString('en-US') + ' PV: ' + m[1]); });
+  var top = pv >= 10000;
+  var lines = ['About ' + extraPv.toLocaleString('en-US') + ' more PV', 'to add ' + money(gap) + ' a month · estimate'];
+  if (unlocks.length) lines.push('On the way you would also unlock: ' + unlocks.join('; ') + '. Those pay extra, so you may need a little less.');
+  else if (top) lines.push('You are already at the top tier. This is more PV at the same rate.');
+  return { state: 'ok', extraBank: gap, extraPv: extraPv, rate: rate, unlocks: unlocks, top: top, lines: lines };
+}
+/* The five lines of "What you receive". Bank = commission + basic - deductions + bonuses. Each figure is a rounded
+   cell, so they can miss the bank by $1; if they do, commission (the one line made of three rounded parts) absorbs it. */
+function receiveLines(r, i) {
+  var comm = moneyNum(r.done[i]) + moneyNum(r.prog[i]) + moneyNum(r.planc[i]);
+  var basic = moneyNum(r.basic[i]), ded = moneyNum(r.deduct[i]), bon = moneyNum(r.bonus[i]), bank = moneyNum(r.bank[i]);
+  comm = Math.round(comm); basic = Math.round(basic); ded = Math.round(ded); bon = Math.round(bon); bank = Math.round(bank);
+  var adjusted = false;
+  if (comm + basic - ded + bon !== bank) { comm = bank - basic + ded - bon; adjusted = true; }
+  return { comm: comm, basic: basic, ded: ded, bon: bon, bank: bank, adjusted: adjusted };
+}
+/* Pay flow, no minus signs. gross = bank + own CPF + fund; package = gross + Enspire CPF.
+   Each figure is a rounded cell; commission (made of three rounded parts) absorbs any $1 gap. */
+function payLines(r, i) {
+  var R = function (a) { return Math.round(moneyNum(a[i])); };
+  var bank = R(r.bank), cpf = R(r.cpfEmp), fund = R(r.fund), er = R(r.cpfEmpr), basic = R(r.basic), bon = R(r.bonus);
+  var gross = bank + cpf + fund;
+  var comm = Math.round(moneyNum(r.done[i]) + moneyNum(r.prog[i]) + moneyNum(r.planc[i]));
+  var adjusted = false;
+  if (comm + basic + bon !== gross) { comm = gross - basic - bon; adjusted = true; }
+  return { comm: comm, basic: basic, bon: bon, gross: gross, bank: bank, cpf: cpf, fund: fund, er: er, pkg: gross + er, adjusted: adjusted };
+}
+// GOAL-END
+function renderIncome(d) {
+  var i = S.sel, r = d.rows, mo = d.months[i], fin = mo.state === 'final';
+  var row = function (k, v, cls, note) { return '<div class="row ' + (cls || '') + '"><div class="k">' + esc(k) + (note ? '<small>' + esc(note) + '</small>' : '') + '</div><div class="v' + (v === '–' || v === '' ? ' dim' : '') + '">' + esc(v) + '</div></div>'; };
+  var h = '';
+  h += '<div class="card hero"><div class="lbl">In your bank end of <b>' + esc(mo.label) + '</b></div>' +
+       '<div class="big">' + esc(r.bank[i] || '–') + '</div>' +
+       '<span class="tag ' + (fin ? 'final' : 'pending') + '">' + (fin ? 'finalised' : 'estimate · 30% drop-off assumed') + '</span>' +
+       '<div class="bounds">' + (fin ? 'This month is done.' : 'floor <b>' + esc(r.conf[i]) + '</b> already confirmed &nbsp;·&nbsp; ceiling <b>' + esc(r.best[i]) + '</b> if every learner completes') + '</div></div>';
+  h += '<div class="tiles">' +
+       '<div class="tile"><div class="v">' + esc(r.subPay[i] || '–') + '</div><div class="l">PV submitted in ' + esc(mo.label.split(' ')[0]) + '</div></div>' +
+       '<div class="tile"><div class="v">' + esc(r.tier[i] || '–') + '</div><div class="l">tier on this payout' + (d.ent ? '<br>incl. entrepreneur +1' : '') + '</div></div>' +
+       '<div class="tile"><div class="v">' + esc(r.rsCash[i] && r.rsCash[i] !== '–' ? r.rsCash[i] : (r.rsStreak[i] || '–')) + '</div><div class="l">bonus clocked</div></div></div>';
+  var ns = nextStep({ state: mo.state, ym: mo.ym || 0, pv: r.subPay[i], ent: d.ent, nextQtr: d.months[i + 1] ? r.subQtr[i + 1] : null, nextLabel: d.months[i + 1] ? d.months[i + 1].label : '' });
+  if (ns) h += '<div class="card next"><h2>Next step<small>' + esc(mo.label) + '</small></h2><div class="big">' +
+       (ns.top ? esc(ns.head) : '<b>' + esc(ns.gap.toLocaleString('en-US')) + ' PV</b> to go') + '</div><div class="bar"><i style="width:' + ns.pct + '%"></i></div><div class="why">' + esc(ns.why) + '</div></div>';
+  if (!fin) {
+    var gk = S.id + ':' + i, gv = S.goal[gk] != null ? S.goal[gk] : defaultGoal(r.bank[i]);
+    h += '<div class="card goal"><h2>My goal<small>estimate · not saved</small></h2>' +
+         '<div class="grow">I want $ <input class="pv" id="in_goal" type="text" inputmode="numeric" autocomplete="off" value="' + esc(gv) + '"> a month</div>' +
+         '<div class="gout" id="goal_out"></div></div>';
+  }
+  // plan (closed by default; stays in the DOM so wireInputs and savePlan work unchanged)
+  var ro = i === 0;
+  h += '<div class="card"><details id="planBox"' + (S.planOpen ? ' open' : '') + ' style="border-top:0"><summary style="padding-top:0">Change my plan <span id="saved" class="saved">' + (S.saved ? 'Saved ✓' : '') + '</span></summary>';
+  h += '<div class="plansub">' + (ro ? 'last month - set by the sync' : 'blue = you type · saves to the sheet') + '</div>';
+  h += '<div class="row"><div class="k">PV you aim to submit<small>in ' + esc(mo.label) + '</small></div><div class="v">' + (ro ? '<span class="ro">' + esc(fmt(d.plan.pv[i])) + '</span>' : '<input class="pv" id="in_pv" type="number" inputmode="numeric" min="0" step="100" value="' + esc(num(d.plan.pv[i])) + '">') + '</div></div>';
+  h += '<div class="row"><div class="k">Double Rising Star weeks<small>0 = auto from PV plan</small></div><div class="v">' + (ro ? '<span class="ro">' + esc(num(d.plan.dbl[i])) + '</span>' : sel('in_dbl', d.plan.dbl[i])) + '</div></div>';
+  h += '<label class="chk"><input type="checkbox" id="in_run"' + (d.plan.run ? ' checked' : '') + '> Assume Rising Star every week <small style="color:var(--grey)">(not only planned ones)</small></label>';
+  h += '<div class="msg">' + esc(d.plan.msg) + '</div></details></div>';
+  // what you receive: how you earn it -> where it goes -> on top from Enspire. No minus signs: CPF is the person's money.
+  var pl = payLines(r, i);
+  var sec = function (t) { return '<div class=\"sec\">' + esc(t) + '</div>'; };
+  h += '<div class=\"card\"><h2>What you receive<small>end of ' + esc(mo.label) + '</small></h2>' +
+       sec('How you earn it') +
+       row('Commission', money(pl.comm), '', 'done + in class + planned, 30% drop-off') +
+       row('Basic pay', money(pl.basic), '', '$300 a month, everyone') +
+       row('Bonuses', money(pl.bon), '', 'no CPF on these') +
+       row('GROSS PAY', money(pl.gross), 'head') +
+       sec('Where it goes') +
+       row('In your bank', money(pl.bank), 'bank', 'estimate') +
+       row('Into your CPF', money(pl.cpf), '', 'your money, in your CPF account') +
+       row('Self-help fund', money(pl.fund), '', esc(r.fundName || 'CDAC')) +
+       sec('On top, from Enspire') +
+       row('Enspire CPF', money(pl.er), '', 'never taken from you') +
+       row('TOTAL PACKAGE', money(pl.pkg), 'head') +
+       (pl.adjusted ? '<div class=\"msg\">Rounded to the dollar and made to add up: gross = bank + your CPF + fund.</div>' : '') + '</div>';
+  h += '<div class="card">';
+  h += '<details><summary>Paid on top by Bells <span style="font-weight:normal;color:#777;font-size:12px">never deducted from you</span></summary>' +
+       row('Employer CPF', r.cpfEmpr[i], 'sub', 'what is left of total CPF after your share') +
+       row('Employer SDL', r.sdl[i], 'sub', '0.25% of gross, min $2, max $11.25') +
+       row('Total employer contributions', r.erTotal[i], 'sub', 'employer CPF + SDL') +
+       row('TOTAL into your CPF account', r.cpfTot[i], 'head', 'your CPF + the employer share') + '</details>';
+  h += '<details><summary>Your tier <span style="font-weight:normal;color:#777;font-size:12px">' + esc(r.tier[i]) + '</span></summary>' +
+       row('PV you submitted that month', r.subComm[i], 'sub', 'earned by PV submitted in ' + r.tierMonth[i]) +
+       row('PV in the quarter before', r.subQtr[i], 'sub', '18,000+ = 55%') +
+       row('Tier % on that payout', r.tier[i], 'head') + '</details>';
+  h += '<details><summary>Your bonuses <span style="font-weight:normal;color:#777;font-size:12px">clocked so far</span></summary>' +
+       row('Double Rising Star weeks clocked', r.rsDbl[i], 'sub', 'paid Monday after') +
+       row('Weekly bonus already clocked', r.rsCash[i], 'sub') +
+       row('Rising Star 3 weeks in a row', r.rsStreak[i], 'sub', '$100 a block') +
+       row('PV submitted this month so far', r.subPay[i], 'sub', '4,000+ = Gold $300 · 6,000+ = Gold+ $300 more (Oct to Dec 2026)') + '</details>';
+  h += '</div><div class="foot">Numbers come straight from ' + esc(d.name) + "'s sheet · updated from HQ every morning · rounded to the dollar, a dash means nothing yet</div>";
+  return h;
+}
+function sel(id, v) { var n = num(v); return '<select class="wk" id="' + id + '">' + [0, 1, 2, 3, 4, 5].map(function (x) { return '<option' + (x === n ? ' selected' : '') + '>' + x + '</option>'; }).join('') + '</select>'; }
+function num(v) { return Math.round(Number(v) || 0); }
+function fmt(v) { return num(v).toLocaleString(); }
+
+function wireInputs() {
+  var i = S.sel, d = S.data, r = d.rows;
+  var save = function (field, col, value) {
+    busy(true); S.saved = false;
+    var sv = $('saved'); if (sv) sv.textContent = 'Saving…';
+    call('savePlan', S.token, S.id, field, col, value).then(function (nd) {
+      busy(false); S.data = nd; S.saved = true; S.planOpen = true; render();
+      setTimeout(function () { S.saved = false; var e = $('saved'); if (e) e.textContent = ''; }, 3000);
+    }).catch(function (e) { S.saved = false; var sv2 = $('saved'); if (sv2) sv2.textContent = ''; showErr(e); });
+  };
+  var box = $('planBox'); if (box) box.ontoggle = function () { S.planOpen = box.open; };
+  var pv = $('in_pv'); if (pv) { var t; pv.oninput = function () { clearTimeout(t); t = setTimeout(function () { save('pv', i, pv.value); }, 900); }; pv.onchange = function () { clearTimeout(t); save('pv', i, pv.value); }; }
+  var dbl = $('in_dbl'); if (dbl) dbl.onchange = function () { save('dbl', i, dbl.value); };
+  var trp = $('in_trp'); if (trp) trp.onchange = function () { save('trp', i, trp.value); };
+  var run = $('in_run'); if (run) run.onchange = function () { save('run', 0, run.checked); };
+  var g = $('in_goal');
+  if (g) {
+    var show = function () {
+      S.goal[S.id + ':' + i] = g.value;
+      var res = goalPlan({ goal: g.value, bank: r.bank[i], subPay: r.subPay[i], done: r.done, pvDone: r.pvDone, gross: r.gross[i], net: r.net[i], ym: d.months[i].ym || 0, ent: d.ent });
+      $('goal_out').innerHTML = res.lines.map(function (l, n) { return '<div class="' + (n === 0 ? 'gl1' : 'gl') + '">' + esc(l) + '</div>'; }).join('');
+    };
+    g.oninput = show; show();
+  }
+}
+
+function renderRules(d) {
+  var h = '<div class="card rules"><h2>How you get paid</h2>';
+  d.rules.forEach(function (r, idx) {
+    if (idx === 0) return; // title row
+    if (/Triple Rising Star/i.test(r[0])) return; // bonus withdrawn from Q4 2026
+    var isHdr = /^(WHAT YOU RECEIVE|YOUR CPF|YOUR TIER|YOUR BONUSES)$/.test(r[0]);
+    if (isHdr) { h += '<div class="h">' + esc(r[0]) + '</div>'; return; }
+    if (!r[1] && !r[2] && !r[3]) { h += '<div class="foot" style="text-align:left;padding:10px 0 0">' + esc(r[0]) + '</div>'; return; }
+    h += '<div class="r"><span class="a">' + esc(r[2]) + '</span><div class="t">' + esc(r[0]) + '</div><div class="d">' + esc(r[1]) + (r[3] ? ' · ' + esc(r[3]) : '') + '</div></div>';
+  });
+  return h + '</div>';
+}
+$('tabIncome').onclick = function () { S.tab = 'income'; render(); };
+$('tabRules').onclick = function () { S.tab = 'rules'; render(); };
+boot();
+</script>
+</body>
+</html>
