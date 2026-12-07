@@ -1408,7 +1408,7 @@ body.bg-modal-open{ overflow: hidden; }
   /* Build stamp. iPhone Home Screen apps can keep an old copy of this page for minutes after a
    * publish, so each open compares itself with version.txt (never cached) and reloads once if it is
    * behind. The stamp is also shown under the page so a screenshot says which build it was. */
-  const BUILD='2026-12-07.1';
+  const BUILD='2026-12-07.2';
   (function selfUpdate_(){
     try{
       fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():null;}).then(function(v){
@@ -4522,7 +4522,9 @@ function titleHtml(it){ if(guideIndex[it.id])return '<a href="#" data-guide="'+e
       form.appendChild(field); document.body.appendChild(form); form.submit(); form.remove();
     }catch(e){ if(tab)tab.close(); if(isSessionExpiredError_(e)){ expiredToLogin_(); return; } window.alert(e.message||('Could not open '+label+'.')); }
   }
-  /* My Income: mint a signed 2-minute pass, then POST it (field 'sso') to the income app in this same window.
+  /* My Income (static page on GitHub Pages; the tile's own href is not trusted for this, so an older/newer server cannot misroute it). */
+  const INCOME_PAGE_URL_='https://enspire-sg.github.io/myjourney/income/';
+  /* My Income: mint a signed 2-minute pass, then open the static page in this same window with the pass in the #fragment.
    * Same-window (_top), not a pre-opened about:blank tab: popup blockers and iOS home-screen apps strand those.
    * View As never mints: it keeps the plain link and never signs in as the previewed person. */
   async function openIncome_(a){
@@ -4534,11 +4536,9 @@ function titleHtml(it){ if(guideIndex[it.id])return '<a href="#" data-guide="'+e
     try{
       const result=await run('issueIncomeHandoff',token);
       if(!result||!result.url||!result.assertion)throw new Error('Could not open My Income.');
-      const form=document.createElement('form');
-      form.method='POST'; form.action=result.url; form.target='_top';
-      const field=document.createElement('input');
-      field.type='hidden'; field.name='sso'; field.value=result.assertion;
-      form.appendChild(field); document.body.appendChild(form); form.submit(); form.remove();
+      /* The pass rides in the #fragment of the static My Income page: a fragment is never sent to any server and the page
+       * strips it from the address bar the moment it has read it. Never a query string. */
+      (function(u){ try{ (window.top||window).location.assign(u); }catch(_){ window.location.assign(u); } })(INCOME_PAGE_URL_+'#sso='+encodeURIComponent(result.assertion));   /* top window: the Google-hosted copy runs inside an iframe */
       setTimeout(()=>{ a.dataset.busy='0'; if(sub)sub.textContent=oldSub; },4000);   /* if the page is still here, the tile is usable again */
     }catch(e){
       a.dataset.busy='0';
