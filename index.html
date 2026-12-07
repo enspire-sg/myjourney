@@ -1408,7 +1408,7 @@ body.bg-modal-open{ overflow: hidden; }
   /* Build stamp. iPhone Home Screen apps can keep an old copy of this page for minutes after a
    * publish, so each open compares itself with version.txt (never cached) and reloads once if it is
    * behind. The stamp is also shown under the page so a screenshot says which build it was. */
-  const BUILD='2026-12-06.1';
+  const BUILD='2026-12-07.1';
   (function selfUpdate_(){
     try{
       fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():null;}).then(function(v){
@@ -4451,7 +4451,7 @@ function titleHtml(it){ if(guideIndex[it.id])return '<a href="#" data-guide="'+e
     // Own-page launches mint a fresh two-minute handoff at the tap, so a page left open all day
     // cannot carry an expired sign-in link. View As keeps the ordinary URL and never impersonates
     // the person being previewed.
-    if(L.income)links.push(['My Income','Income projection for your team',L.income]);
+    if(L.income)links.push(['My Income','Income projection for your team',L.income,'income']);
     // The Notion QUICK LINKS, for everybody (Li Wei, 12 Oct 2026). Guarded, so a
     // constant that is ever emptied removes the tile instead of drawing a dead one.
     // Opens in the app, like Bells and Learners - the fourth element is the panel to
@@ -4466,6 +4466,7 @@ function titleHtml(it){ if(guideIndex[it.id])return '<a href="#" data-guide="'+e
     document.querySelectorAll('#links [data-open="bells"]').forEach(a=>a.onclick=e=>{ e.preventDefault(); openBells(); });
     document.querySelectorAll('#links [data-open="learners"]').forEach(a=>a.onclick=e=>{ e.preventDefault(); openLearners_(); });
     document.querySelectorAll('#links [data-open="zoombg"]').forEach(a=>a.onclick=e=>{ e.preventDefault(); openGuide('ZOOM-BG','Zoom backgrounds'); });
+    document.querySelectorAll('#links [data-open="income"]').forEach(a=>a.onclick=e=>{ e.preventDefault(); openIncome_(a); });
     document.querySelectorAll('#links [data-open="devices"]').forEach(a=>a.onclick=e=>{ e.preventDefault(); openDevices(); });
     // wire buttons
     document.querySelectorAll('[data-toggle]:not(#questPanel [data-toggle])').forEach(h=>h.onclick=()=>$(h.dataset.toggle).classList.toggle('hidden'));   /* quest folds are wired by renderQuestTabs; re-binding them here broke IQ Steps (15 Oct 2026) */
@@ -4521,6 +4522,33 @@ function titleHtml(it){ if(guideIndex[it.id])return '<a href="#" data-guide="'+e
       form.appendChild(field); document.body.appendChild(form); form.submit(); form.remove();
     }catch(e){ if(tab)tab.close(); if(isSessionExpiredError_(e)){ expiredToLogin_(); return; } window.alert(e.message||('Could not open '+label+'.')); }
   }
+  /* My Income: mint a signed 2-minute pass, then POST it (field 'sso') to the income app in this same window.
+   * Same-window (_top), not a pre-opened about:blank tab: popup blockers and iOS home-screen apps strand those.
+   * View As never mints: it keeps the plain link and never signs in as the previewed person. */
+  async function openIncome_(a){
+    const url=viewAs&&data&&data.links&&data.links.income;
+    if(viewAs){ if(url)window.open(url,'_blank','noopener'); return; }
+    if(a.dataset.busy==='1')return;
+    const sub=a.querySelector('span'), oldSub=sub?sub.textContent:'';
+    a.dataset.busy='1'; if(sub)sub.textContent='Opening…';
+    try{
+      const result=await run('issueIncomeHandoff',token);
+      if(!result||!result.url||!result.assertion)throw new Error('Could not open My Income.');
+      const form=document.createElement('form');
+      form.method='POST'; form.action=result.url; form.target='_top';
+      const field=document.createElement('input');
+      field.type='hidden'; field.name='sso'; field.value=result.assertion;
+      form.appendChild(field); document.body.appendChild(form); form.submit(); form.remove();
+      setTimeout(()=>{ a.dataset.busy='0'; if(sub)sub.textContent=oldSub; },4000);   /* if the page is still here, the tile is usable again */
+    }catch(e){
+      a.dataset.busy='0';
+      if(isSessionExpiredError_(e)){ expiredToLogin_(); return; }
+      const msg=(e&&e.message||'Could not open My Income.')+' Tap to try again.';
+      if(sub)sub.textContent=msg;
+      const f=$('freshness'); if(f)f.textContent=msg;
+    }
+  }
+
   /* OWC buttons: mint a signed one-time pass (90 s, single use, bound to that app), then open the
    * destination with the pass in the #fragment only. Never an identity in the URL. */
   async function openOwcDestination_(mint,label){
