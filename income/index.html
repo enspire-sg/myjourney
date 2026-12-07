@@ -64,6 +64,14 @@
   .goal .gout { min-height:84px; overflow:hidden; margin-top:8px; }
   .goal .gl1 { font-size:18px; font-weight:700; color:var(--navy); line-height:1.3; }
   .goal .gl { font-size:13px; color:#333; line-height:1.35; margin-top:2px; }
+  .drop { background:#f3f7ff; border:1px solid var(--line); border-radius:12px; padding:10px; margin:10px 0; }
+  .drop .dt { font-size:13px; font-weight:700; color:#1f4fb0; margin-bottom:6px; } .drop .dt span { font-weight:400; color:#556; }
+  .pills { display:flex; gap:6px; } .pill { flex:1; min-height:50px; border:2px solid #cfd6e4; border-radius:10px; background:#fff; font-size:17px; font-weight:700; color:#333; padding:4px 0; }
+  .pill small { display:block; font-size:11px; font-weight:400; color:#667; min-height:13px; } .pill.on { border-color:#1f4fb0; background:#e3edff; color:#1f4fb0; }
+  .gtab table { width:100%; border-collapse:collapse; font-size:13px; table-layout:fixed; } .gtab th { text-align:right; font-size:12px; color:#445; padding:4px 3px; } .gtab th:first-child, .gtab td:first-child { width:34%; text-align:left; }
+  .gtab td { padding:6px 3px; border-top:1px solid #e7ebf2; text-align:right; } .gtab td small { display:block; font-size:10px; color:#667; text-align:left; line-height:1.2; }
+  .gtab tr.hd td { background:#f3f7ff; font-weight:700; font-size:10px; color:#667; text-align:left; letter-spacing:.4px; } .gtab tr.tot td { font-weight:700; }
+  .gtab tr.bank td { font-weight:700; font-size:15px; color:#0f6b3a; border-top:2px solid #1f3b6e; } .gtab tr.cpf td { color:#b45309; } .gtab td.hi { background:#fff3d6; }
   .saved { font-weight:700; color:#2b5a1e; display:inline-block; min-width:70px; }
   .plansub { font-size:11px; color:var(--grey); margin:-4px 0 6px; }
   .card > h2 + .row { }
@@ -112,7 +120,7 @@ var SSO = (function () {
   try { if (location.hash) history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
   return v;
 })();
-var S = { token: '', people: [], id: null, data: null, sel: 1, tab: 'income', saving: 0, goal: {}, planOpen: false, saved: false };
+var S = { token: '', people: [], id: null, data: null, sel: 1, tab: 'income', saving: 0, goal: {}, gMonth: {}, drop: {}, planOpen: false, saved: false };
 var $ = function (id) { return document.getElementById(id); };
 function busy(on) { S.saving += on ? 1 : -1; $('busy').style.display = S.saving > 0 ? 'block' : 'none'; }
 var API_URL = 'https://script.google.com/macros/s/AKfycbxpb8sFfvT8_Xtb3G-euNNObFUKuCCxcsNchEHXP52BWU1tdIs6h0hRiF8_T7s2ddbBgA/exec?api=1';
@@ -263,6 +271,24 @@ function payLines(r, i) {
   if (comm + basic + bon !== gross) { comm = gross - basic - bon; adjusted = true; }
   return { comm: comm, basic: basic, bon: bon, gross: gross, bank: bank, cpf: cpf, fund: fund, er: er, pkg: gross + er, adjusted: adjusted };
 }
+/* Month-by-month table at a chosen drop-off share d. The sheet's rows are worked out at its own share a (d.attrition),
+   so learners still in class and PV still to submit scale by (1-d)/(1-a); finished classes do not change; the CPF and
+   fund taken off scale with pay that carries CPF (commission + basic), bonuses carry none. At d = a every figure is the
+   sheet's own. idx = month columns to show (from the current month to the goal month). */
+function monthTable(r, idx, a, d) {
+  var f = a < 1 ? (1 - d) / (1 - a) : 1, cols = [];
+  idx.forEach(function (i) {
+    var done = Math.round(moneyNum(r.done[i])), prog = moneyNum(r.prog[i]) * f, planc = moneyNum(r.planc[i]) * f;
+    var basic = Math.round(moneyNum(r.basic[i])), bon = Math.round(moneyNum(r.bonus[i])), bank0 = Math.round(moneyNum(r.bank[i]));
+    var comm0 = moneyNum(r.done[i]) + moneyNum(r.prog[i]) + moneyNum(r.planc[i]);
+    var gross0 = Math.round(comm0) + basic + bon, ded0 = Math.max(0, gross0 - bank0);
+    var carry0 = comm0 + basic, rate = carry0 > 0 ? Math.min(1, ded0 / carry0) : 0;
+    var pr = Math.round(prog), pl = Math.round(planc);
+    var gross = done + pr + pl + basic + bon, ded = Math.round(rate * (done + prog + planc + basic));
+    cols.push({ i: i, basic: basic, bon: bon, done: done, prog: pr, planc: pl, gross: gross, bank: gross - ded, ded: ded });
+  });
+  return cols;
+}
 // GOAL-END
 function renderIncome(d) {
   var i = S.sel, r = d.rows, mo = d.months[i], fin = mo.state === 'final';
@@ -280,10 +306,7 @@ function renderIncome(d) {
   if (ns) h += '<div class="card next"><h2>Next step<small>' + esc(mo.label) + '</small></h2><div class="big">' +
        (ns.top ? esc(ns.head) : '<b>' + esc(ns.gap.toLocaleString('en-US')) + ' PV</b> to go') + '</div><div class="bar"><i style="width:' + ns.pct + '%"></i></div><div class="why">' + esc(ns.why) + '</div></div>';
   if (!fin) {
-    var gk = S.id + ':' + i, gv = S.goal[gk] != null ? S.goal[gk] : defaultGoal(r.bank[i]);
-    h += '<div class="card goal"><h2>My goal<small>estimate · not saved</small></h2>' +
-         '<div class="grow">I want $ <input class="pv" id="in_goal" type="text" inputmode="numeric" autocomplete="off" value="' + esc(gv) + '"> a month</div>' +
-         '<div class="gout" id="goal_out"></div></div>';
+    h += goalCard(d, r);
   }
   // plan (closed by default; stays in the DOM so wireInputs and savePlan work unchanged)
   var ro = i === 0;
@@ -328,6 +351,65 @@ function renderIncome(d) {
   h += '</div><div class="foot">Numbers come straight from ' + esc(d.name) + "'s sheet · updated from HQ every morning · rounded to the dollar, a dash means nothing yet</div>";
   return h;
 }
+var MON3 = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+function monShort(mo) { return mo.ym ? MON3[(mo.ym % 100) - 1] : String(mo.label).split(' ')[0]; }
+function goalMonths(d) { var o = []; d.months.forEach(function (m, k) { if (m.state === 'current' || m.state === 'future') o.push(k); }); return o; }
+function dropChoices(a) {
+  var base = [0.1, 0.2, 0.3], hit = base.some(function (x) { return Math.abs(x - a) < 1e-9; });
+  var list = hit ? base : base.concat([a]).sort(function (x, y) { return x - y; });
+  return list.map(function (x) { return { v: x, pct: Math.round(x * 100) }; });
+}
+function goalState(d) {
+  var gms = goalMonths(d), a = d.attrition == null ? 0.3 : d.attrition;
+  var k = S.id + ':g', gm = S.gMonth[S.id];
+  if (gms.indexOf(gm) < 0) gm = gms[gms.length - 1];
+  var amt = S.goal[k] != null ? S.goal[k] : defaultGoal(d.rows.bank[gm]);
+  var dv = S.drop[S.id] != null ? S.drop[S.id] : a;
+  return { gms: gms, gm: gm, a: a, amt: amt, dv: dv, key: k };
+}
+function goalCard(d, r) {
+  var g = goalState(d); if (!g.gms.length) return '';
+  var cur = d.months[g.gm];
+  return '<div class="card goal"><h2>My goal<small>estimate · not saved</small></h2>' +
+    '<div class="grow">I want $ <input class="pv" id="in_goal" type="text" inputmode="numeric" autocomplete="off" value="' + esc(g.amt) + '"> in my bank by ' +
+    '<select class="wk" id="in_gm" style="width:auto">' + g.gms.map(function (k) { return '<option value="' + k + '"' + (k === g.gm ? ' selected' : '') + '>' + esc(d.months[k].label) + '</option>'; }).join('') + '</select></div>' +
+    '<div class="drop"><div class="dt">Learners who don\'t finish <span>(My Income setting: ' + Math.round(g.a * 100) + '%)</span></div><div class="pills" id="pills"></div></div>' +
+    '<div class="gtab" id="goal_tab"></div><div class="gout" id="goal_out"></div></div>';
+}
+function wireGoal() {
+  var d = S.data, r = d.rows, g = goalState(d); if (!g.gms.length || !$('in_goal')) return;
+  var idx = g.gms.filter(function (k) { return k <= g.gm; }).slice(-4);
+  var draw = function () {
+    var gs = goalState(d), amt = moneyNum($('in_goal').value);
+    $('pills').innerHTML = dropChoices(gs.a).map(function (c) {
+      var on = Math.abs(c.v - gs.dv) < 1e-9, tag = Math.abs(c.v - gs.a) < 1e-9 ? 'your setting' : (c.pct === 10 ? 'best case' : '');
+      return '<button type="button" class="pill' + (on ? ' on' : '') + '" data-v="' + c.v + '">' + c.pct + '%<small>' + tag + '</small></button>';
+    }).join('');
+    Array.prototype.forEach.call($('pills').querySelectorAll('button'), function (b) { b.onclick = function () { S.drop[S.id] = parseFloat(b.dataset.v); draw(); }; });
+    var cols = monthTable(r, idx, gs.a, gs.dv), last = cols[cols.length - 1];
+    var shade = function (c, rowHi) { return rowHi && Math.abs(gs.dv - gs.a) > 1e-9 ? ' class="hi"' : ''; };
+    var row = function (lab, sub, key, hi, cls) {
+      return '<tr' + (cls ? ' class="' + cls + '"' : '') + '><td>' + esc(lab) + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</td>' + cols.map(function (c) { return '<td' + shade(c, hi) + '>' + money(c[key]) + '</td>'; }).join('') + '</tr>';
+    };
+    var sec = function (t) { return '<tr class="hd"><td colspan="' + (cols.length + 1) + '">' + t + '</td></tr>'; };
+    $('goal_tab').innerHTML = '<table><tr><th></th>' + idx.map(function (k) { return '<th>' + esc(monShort(d.months[k])) + '</th>'; }).join('') + '</tr>' +
+      sec('HOW YOU EARN IT') + row('Basic pay', '', 'basic') + row('Bonuses', '', 'bon') +
+      row('Finished, not paid out yet', 'learners you have now', 'done') + row('Still in class', 'learners you have now', 'prog', true) +
+      row('From PV you plan to submit', 'new learners', 'planc', true) + row('Gross pay', '', 'gross', false, 'tot') +
+      sec('WHERE IT GOES') + row('In your bank', '', 'bank', true, 'bank') + row('Into your CPF and fund', '', 'ded', true, 'cpf') + '</table>';
+    var other = dropChoices(gs.a).filter(function (c) { return Math.abs(c.v - gs.dv) > 1e-9; }).map(function (c) {
+      var o = monthTable(r, [g.gm], gs.a, c.v)[0].bank; return 'At ' + c.pct + '% ' + monShort(d.months[g.gm]) + ' is ' + money(o) + (o >= amt && amt > 0 ? ', which reaches the goal' : '');
+    }).join('. ');
+    var head = !(amt > 0) ? 'Type the amount you want in your bank.' :
+      (last.bank >= amt ? 'At ' + Math.round(gs.dv * 100) + '%: ' + money(last.bank) + ' in ' + monShort(d.months[g.gm]) + ', ' + money(last.bank - amt) + ' above ' + money(amt) + '.'
+                        : 'At ' + Math.round(gs.dv * 100) + '%: ' + money(last.bank) + ' in ' + monShort(d.months[g.gm]) + ', ' + money(amt - last.bank) + ' short of ' + money(amt) + '.');
+    $('goal_out').innerHTML = '<div class="gl1">' + esc(head) + '</div><div class="gl">' + esc(other) + (other ? '. ' : '') +
+      'Shaded rows are the ones the % changes; finished classes don\'t change. Uses your PV plan as it is now, bonuses as the sheet has them (later-year bonus rules not decided). Estimate only.</div>';
+  };
+  $('in_goal').oninput = function () { S.goal[g.key] = $('in_goal').value; draw(); };
+  $('in_gm').onchange = function () { S.gMonth[S.id] = +$('in_gm').value; render(); };
+  draw();
+}
 function sel(id, v) { var n = num(v); return '<select class="wk" id="' + id + '">' + [0, 1, 2, 3, 4, 5].map(function (x) { return '<option' + (x === n ? ' selected' : '') + '>' + x + '</option>'; }).join('') + '</select>'; }
 function num(v) { return Math.round(Number(v) || 0); }
 function fmt(v) { return num(v).toLocaleString(); }
@@ -347,15 +429,7 @@ function wireInputs() {
   var dbl = $('in_dbl'); if (dbl) dbl.onchange = function () { save('dbl', i, dbl.value); };
   var trp = $('in_trp'); if (trp) trp.onchange = function () { save('trp', i, trp.value); };
   var run = $('in_run'); if (run) run.onchange = function () { save('run', 0, run.checked); };
-  var g = $('in_goal');
-  if (g) {
-    var show = function () {
-      S.goal[S.id + ':' + i] = g.value;
-      var res = goalPlan({ goal: g.value, bank: r.bank[i], subPay: r.subPay[i], done: r.done, pvDone: r.pvDone, gross: r.gross[i], net: r.net[i], ym: d.months[i].ym || 0, ent: d.ent });
-      $('goal_out').innerHTML = res.lines.map(function (l, n) { return '<div class="' + (n === 0 ? 'gl1' : 'gl') + '">' + esc(l) + '</div>'; }).join('');
-    };
-    g.oninput = show; show();
-  }
+  wireGoal();
 }
 
 function renderRules(d) {
