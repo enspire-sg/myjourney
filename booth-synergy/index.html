@@ -125,6 +125,50 @@
   #lWkNote { min-height:20px; margin:0 0 8px; font-size:13px; color:var(--muted); }
   #lGrid .chip[aria-disabled=true] { background:#eee; color:#888; border-color:#ddd; cursor:not-allowed; }
   #lGrid .chip[aria-disabled=true] small { color:#888; }
+  /* Bookings overview (Amber, 7 Dec 2026): who submitted, per day and shift, with tap-to-place. */
+  .ovHead { display:flex; align-items:baseline; justify-content:space-between; gap:8px; flex-wrap:wrap; margin:2px 0 4px; }
+  .ovHead h3 { margin:0; font-size:17px; color:var(--head); }
+  .ovHead .sub { margin:0; }
+  .ovGrid { display:grid; grid-template-columns:minmax(0,1fr); gap:10px; margin-top:8px; }
+  .ovDay { border:1px solid var(--line); border-radius:12px; padding:9px; background:var(--card); min-width:0; }
+  .ovDayHead { display:flex; align-items:baseline; justify-content:space-between; gap:8px; font-weight:800; color:var(--head); font-size:16px; }
+  .ovDayHead .ovDate { color:var(--muted); font-size:13px; font-weight:600; }
+  .ovShift { margin-top:7px; padding:7px 8px; border-radius:9px; background:var(--soft); min-width:0; }
+  .ovShiftTitle { display:flex; justify-content:space-between; gap:6px; font-weight:750; font-size:14px; color:var(--ink); }
+  .ovShiftTitle .ovCount { color:var(--muted); font-weight:700; }
+  .ovNone { color:var(--muted); font-size:14px; min-height:22px; }
+  .ovPerson { margin-top:6px; min-width:0; }
+  .ovName { font-size:14px; line-height:1.3; overflow-wrap:anywhere; }
+  .ovChip { display:block; width:100%; margin-top:3px; min-height:44px; padding:6px 10px; border-radius:10px; text-align:left;
+            font-size:14px; font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+            border:1px solid var(--edge); }
+  .ovChip.placed { background:var(--okbg); color:var(--ok); }
+  .ovChip.unplaced { background:var(--dangerbg); color:var(--danger); }
+  .ovChip:after { content:' \25BE'; }
+  .ovFeedback { min-height:24px; margin:8px 0 0; font-size:14px; font-weight:700; color:var(--ok); }
+  .ovFeedback.error { color:var(--danger); }
+  .ovSheetBack { display:none; position:fixed; z-index:50; inset:0; background:rgba(10,20,40,.45); align-items:center; justify-content:center; padding:12px; }
+  .ovSheetBack.open { display:flex; }
+  .ovSheet { width:min(420px,100%); max-height:88vh; overflow:auto; background:var(--card); color:var(--ink); border-radius:14px; padding:14px; }
+  .ovSheet h3 { margin:0 0 2px; font-size:17px; color:var(--head); }
+  .ovBooth { display:block; width:100%; min-height:48px; margin-top:7px; padding:8px 12px; border-radius:10px; text-align:left;
+             border:1px solid var(--edge); background:var(--field); color:var(--ink); font-size:15px; }
+  .ovBooth.current { background:var(--navy); color:#fff; }
+  .ovSheetStatus { min-height:44px; margin-top:8px; font-size:14px; font-weight:700; }
+  .ovSheetStatus.saved { color:var(--ok); }
+  .ovSheetStatus.error { color:var(--danger); }
+  .ovSheetFoot { display:flex; gap:8px; margin-top:6px; }
+  .ovSheetFoot button { flex:1; min-height:44px; }
+  .ovReason { width:100%; min-height:44px; margin-top:6px; padding:8px; border:1px solid var(--edge); border-radius:8px; font-size:14px; }
+  @media (min-width:900px) {
+    .ovGrid { grid-template-columns:repeat(7,minmax(0,1fr)); gap:8px; }
+    .ovDay { padding:8px 6px; }
+    .ovDayHead { flex-direction:column; align-items:center; gap:0; font-size:20px; }
+    .ovDayHead .ovDate { font-size:14px; }
+    .ovShiftTitle { font-size:16px; }
+    .ovName { font-size:16px; }
+    .ovChip { font-size:13px; }
+  }
   .chip.locked { background:#eee; color:#888; border-color:#ddd; cursor:not-allowed; }
   .chip.locked small { color:#888; }
   #setterNote { min-height:44px; margin:0 0 10px; }
@@ -900,6 +944,7 @@
     </div>
     <div class="card" id="bookingsCard" data-g="plan" style="display:none">
       <h2>Bookings</h2>
+      <div id="bookingsOverview"></div>
       <p class="sub" id="bookingsSummary"></p>
       <h3 class="bookingHead" id="notBookedHead">Not booked</h3>
       <div id="notBookedList"></div>
@@ -1002,7 +1047,7 @@
 
 <script>
   const API_URL = 'https://script.google.com/macros/s/AKfycbyiA8xoLRbZkSuDycRHxJHqOEwtIsXdvoeXqZz6dMBvA1VASk30wpRmhG9jJWY3RJM1MA/exec?api=1';
-  const SHELL_VERSION = '2026-12-07.1';
+  const SHELL_VERSION = '2026-12-07.2';
   const CACHE_VERSION = 'booth-booking-v2';
   const CACHE_KEY = 'booth.cache.booking.v1';
   var SSO_HANDOFF = '', EXPECTED_PERSON_ID = '', EXPECTED_CACHE_IDENTITY = '';
@@ -3335,10 +3380,189 @@
     return box;
   }
 
+  /* ---- Bookings overview: 7-day grid + tap-to-place (reuses addPersonToShift / movePerson / setPersonOut) ---- */
+  var ovFeedback_ = '', ovSheet_ = null;
+  function ovSheet() {
+    if (ovSheet_) return ovSheet_;
+    var back = document.createElement('div');
+    back.className = 'ovSheetBack'; back.id = 'ovSheetBack';
+    back.onclick = function (e) { if (e.target === back) ovClose_(); };
+    var box = document.createElement('div');
+    box.className = 'ovSheet'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true');
+    back.appendChild(box);
+    document.body.appendChild(back);
+    ovSheet_ = { back: back, box: box };
+    return ovSheet_;
+  }
+  function ovClose_() { if (ovSheet_) ovSheet_.back.className = 'ovSheetBack'; }
+  function ovOpenPicker_(a, day, shiftInfo, p) {
+    var sh = ovSheet(), box = sh.box;
+    box.innerHTML = '';
+    var h = document.createElement('h3');
+    h.textContent = 'Pick a booth for ' + p.display;
+    box.appendChild(h);
+    var sub = document.createElement('p');
+    sub.className = 'sub';
+    sub.textContent = day.day + ' ' + shiftInfo.shift;
+    box.appendChild(sub);
+    var status = document.createElement('div');
+    status.className = 'ovSheetStatus'; status.setAttribute('role', 'status');
+    var buttons = [];
+    function busy(on) { buttons.forEach(function (b) { b.disabled = on; }); }
+    function attempt(destination) {
+      busy(true);
+      status.className = 'ovSheetStatus'; status.textContent = 'Saving…'; status.onclick = null;
+      var placed = !!p.role;
+      var savedText = 'placed ' + p.display + ' at ' + label(destination);
+      function saved(fresh) {
+        ovFeedback_ = 'Saved ✓ ' + savedText;
+        status.className = 'ovSheetStatus saved'; status.textContent = ovFeedback_;
+        busy(false);
+        renderAll(fresh);
+      }
+      function notSaved() {
+        busy(false);
+        status.className = 'ovSheetStatus error'; status.textContent = 'Not saved — Retry';
+        status.setAttribute('role', 'button'); status.tabIndex = 0;
+        status.onclick = function () { attempt(destination); };
+        return true;
+      }
+      function canceled() { busy(false); status.className = 'ovSheetStatus'; status.textContent = ''; }
+      if (placed) {
+        backToBackWriteRun_('movePerson', [token, day.day, shiftInfo.shift, p.name, destination, allocWeek],
+          savedText, saved, notSaved, canceled);
+      } else {
+        backToBackWriteRun_('addPersonToShift', [token, destination, day.day, shiftInfo.shift, p.name, 'Working', allocWeek, 'bookedList'],
+          savedText, saved, notSaved, canceled);
+      }
+    }
+    if (!shiftInfo.running.length) {
+      var none = document.createElement('p');
+      none.className = 'sub'; none.textContent = 'No booth is running this shift yet.';
+      box.appendChild(none);
+    }
+    shiftInfo.running.forEach(function (b) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      var here = p.role && p.location === b.name;
+      btn.className = 'ovBooth' + (here ? ' current' : '');
+      var others = b.count - (here ? 1 : 0);
+      btn.textContent = label(b.name) + ' (' + (here ? 'placed here · ' : '') + others + ' already here)';
+      btn.onclick = function () { if (here) return; attempt(b.name); };
+      buttons.push(btn); box.appendChild(btn);
+    });
+    if (p.role) {
+      var rm = document.createElement('button');
+      rm.type = 'button'; rm.className = 'ovBooth'; rm.textContent = 'Remove from booth';
+      var reasonBox = document.createElement('div');
+      rm.onclick = function () {
+        reasonBox.innerHTML = '';
+        var why = document.createElement('input');
+        why.type = 'text'; why.className = 'ovReason'; why.placeholder = 'Why are you removing this person?';
+        var go = document.createElement('button');
+        go.type = 'button'; go.className = 'ovBooth'; go.textContent = 'Yes, remove';
+        go.onclick = function () {
+          var reason = why.value.trim();
+          if (!reason) { status.className = 'ovSheetStatus error'; status.textContent = 'Add a reason first'; return; }
+          busy(true); go.disabled = true;
+          status.className = 'ovSheetStatus'; status.textContent = 'Saving…';
+          var txt = 'removed ' + p.display + ' from ' + label(p.location);
+          writeRun_('setPersonOut', [token, day.day, shiftInfo.shift, p.name, true, reason, allocWeek], txt,
+            function (fresh) {
+              ovFeedback_ = 'Saved ✓ ' + txt;
+              status.className = 'ovSheetStatus saved'; status.textContent = ovFeedback_;
+              busy(false); renderAll(fresh);
+            },
+            function () {
+              busy(false); go.disabled = false;
+              status.className = 'ovSheetStatus error'; status.textContent = 'Not saved — Retry (tap Yes, remove)';
+              return true;
+            });
+        };
+        reasonBox.appendChild(why); reasonBox.appendChild(go);
+      };
+      buttons.push(rm); box.appendChild(rm); box.appendChild(reasonBox);
+    }
+    box.appendChild(status);
+    var foot = document.createElement('div');
+    foot.className = 'ovSheetFoot';
+    var done = document.createElement('button');
+    done.type = 'button'; done.className = 'ghost'; done.textContent = 'Close';
+    done.onclick = ovClose_;
+    foot.appendChild(done); box.appendChild(foot);
+    sh.back.className = 'ovSheetBack open';
+  }
+
+  function renderBookingsOverview_(a) {
+    var host = $('bookingsOverview');
+    if (!host) return;
+    // A save held for approval never calls back as Saved; the redraw that follows means the sheet can close.
+    if (ovSheet_ && ovSheet_.box.textContent.indexOf('Saving') >= 0) ovClose_();
+    host.innerHTML = '';
+    var ov = a.bookingsOverview;
+    if (!ov || !ov.days) return;
+    var head = document.createElement('div');
+    head.className = 'ovHead';
+    var t = document.createElement('h3'); t.textContent = 'Bookings overview';
+    var sb = document.createElement('p'); sb.className = 'sub';
+    sb.textContent = 'Who submitted, per shift' + (ov.canPlace ? ' · tap a status to place' : '');
+    head.appendChild(t); head.appendChild(sb);
+    host.appendChild(head);
+    var grid = document.createElement('div');
+    grid.className = 'ovGrid'; grid.id = 'ovGrid';
+    var dayInfo = {};
+    (a.days || []).forEach(function (d) { dayInfo[d.day] = d; });
+    ov.days.forEach(function (d, i) {
+      var col = document.createElement('div');
+      col.className = 'ovDay'; col.setAttribute('data-day', d.day);
+      var dh = document.createElement('div'); dh.className = 'ovDayHead';
+      var dn = document.createElement('span'); dn.textContent = d.day.slice(0, 3);
+      var dd = document.createElement('span'); dd.className = 'ovDate';
+      var date = ((dayInfo[d.day] || {}).date) || '';
+      dd.textContent = (date ? date + ' · ' : '') + d.people + (d.people === 1 ? ' person' : ' people');
+      dh.appendChild(dn); dh.appendChild(dd); col.appendChild(dh);
+      d.shifts.forEach(function (s) {
+        var card = document.createElement('div');
+        card.className = 'ovShift'; card.setAttribute('data-shift', s.shift);
+        var tt = document.createElement('div'); tt.className = 'ovShiftTitle';
+        var tn = document.createElement('span'); tn.textContent = s.shift;
+        var tc = document.createElement('span'); tc.className = 'ovCount'; tc.textContent = '(' + s.count + ')';
+        tt.appendChild(tn); tt.appendChild(tc); card.appendChild(tt);
+        if (!s.people.length) {
+          var none = document.createElement('div'); none.className = 'ovNone'; none.textContent = '—';
+          card.appendChild(none);
+        }
+        s.people.forEach(function (p) {
+          var row = document.createElement('div'); row.className = 'ovPerson';
+          var nm = document.createElement('div'); nm.className = 'ovName'; nm.textContent = p.display;
+          row.appendChild(nm);
+          if (ov.canPlace) {
+            var chip = document.createElement('button');
+            chip.type = 'button';
+            chip.className = 'ovChip ' + (p.role ? 'placed' : 'unplaced');
+            chip.textContent = p.role ? label(p.location) : 'Not placed';
+            chip.setAttribute('aria-label', (p.role ? 'Placed at ' + label(p.location) : 'Not placed') + ': ' + p.display + ' ' + d.day + ' ' + s.shift + '. Tap to choose a booth');
+            chip.onclick = function () { ovOpenPicker_(a, d, s, p); };
+            row.appendChild(chip);
+          }
+          card.appendChild(row);
+        });
+        col.appendChild(card);
+      });
+      grid.appendChild(col);
+    });
+    host.appendChild(grid);
+    var fb = document.createElement('p');
+    fb.className = 'ovFeedback'; fb.setAttribute('role', 'status');
+    fb.textContent = ov.canPlace ? ovFeedback_ : '';
+    host.appendChild(fb);
+  }
+
   function renderBookings(a) {
     var b = a.bookings;
     $('bookingsCard').style.display = b ? '' : 'none';
     if (!b) return;
+    renderBookingsOverview_(a);
     $('bookingsSummary').textContent = b.summary;
     $('notBookedHead').textContent = 'Not booked (' + b.notBooked.length + ')';
     window.mbBookingsOpen = b.notBooked.length;
