@@ -61,17 +61,22 @@
   .next .why { font-size:13px; color:#333; line-height:1.35; height:56px; overflow:hidden; }
   .goal .grow { font-size:16px; display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
   .goal input.pv { width:110px; }
-  .goal .gout { min-height:84px; overflow:hidden; margin-top:8px; }
+  .goal .gout { overflow:hidden; margin-top:8px; }
   .goal .gl1 { font-size:18px; font-weight:700; color:var(--navy); line-height:1.3; }
   .goal .gl { font-size:13px; color:#333; line-height:1.35; margin-top:2px; }
   .drop { background:#f3f7ff; border:1px solid var(--line); border-radius:12px; padding:10px; margin:10px 0; }
   .drop .dt { font-size:13px; font-weight:700; color:#1f4fb0; margin-bottom:6px; } .drop .dt span { font-weight:400; color:#556; }
   .pills { display:flex; gap:6px; } .pill { flex:1; min-height:50px; border:2px solid #cfd6e4; border-radius:10px; background:#fff; font-size:17px; font-weight:700; color:#333; padding:4px 0; }
   .pill small { display:block; font-size:11px; font-weight:400; color:#667; min-height:13px; } .pill.on { border-color:#1f4fb0; background:#e3edff; color:#1f4fb0; }
-  .gtab table { width:100%; border-collapse:collapse; font-size:13px; table-layout:fixed; } .gtab th { text-align:right; font-size:12px; color:#445; padding:4px 3px; } .gtab th:first-child, .gtab td:first-child { width:34%; text-align:left; }
-  .gtab td { padding:6px 3px; border-top:1px solid #e7ebf2; text-align:right; } .gtab td small { display:block; font-size:10px; color:#667; text-align:left; line-height:1.2; }
+  .gtab table { width:100%; border-collapse:collapse; font-size:13px; table-layout:fixed; } .gtab th { text-align:right; font-size:12px; color:#445; padding:4px 3px; } .gtab th:first-child, .gtab td:first-child { width:31%; text-align:left; }
+  .gtab td { padding:6px 2px; font-size:12px; border-top:1px solid #e7ebf2; text-align:right; } .gtab td small { display:block; font-size:10px; color:#667; text-align:left; line-height:1.2; }
   .gtab tr.hd td { background:#f3f7ff; font-weight:700; font-size:10px; color:#667; text-align:left; letter-spacing:.4px; } .gtab tr.tot td { font-weight:700; }
-  .gtab tr.bank td { font-weight:700; font-size:15px; color:#0f6b3a; border-top:2px solid #1f3b6e; } .gtab tr.cpf td { color:#b45309; } .gtab td.hi { background:#fff3d6; }
+  .gtab tr.bank td { font-weight:700; font-size:13px; color:#0f6b3a; border-top:2px solid #1f3b6e; } .gtab tr.cpf td { color:#b45309; } .gtab td.hi { background:#fff3d6; }
+  .gans { border-radius:12px; padding:10px 12px; font-size:17px; font-weight:700; line-height:1.25; background:#fff3d6; margin:8px 0; } .gans.yes { background:#d9f2e3; } .gans.no { background:#fde8e8; }
+  .gans small { display:block; font-size:12px; font-weight:400; color:#333; margin-top:4px; }
+  .gtab td.blue { background:#e3edff; color:#1f4fb0; font-weight:700; } .gtab tr.pvrow td { font-size:14px; }
+  .usebtn { width:100%; min-height:52px; background:#1f3b6e; color:#fff; border:0; border-radius:12px; font-size:16px; font-weight:700; margin-top:6px; } .usebtn small { display:block; font-size:11px; font-weight:400; opacity:.9; } .usebtn:disabled { opacity:.6; }
+  .usemsg { min-height:34px; font-size:13px; font-weight:700; color:#2b5a1e; margin:4px 0; }
   .saved { font-weight:700; color:#2b5a1e; display:inline-block; min-width:70px; }
   .plansub { font-size:11px; color:var(--grey); margin:-4px 0 6px; }
   .card > h2 + .row { }
@@ -289,6 +294,65 @@ function monthTable(r, idx, a, d) {
   });
   return cols;
 }
+
+/* AUTOPLAN: the plan made for the person. PV submitted in month j is paid in months j+2, j+3 and j+4 (sheet lag shares
+   30/40/30), so PV in the last two months before the goal month can add nothing and is left out. $ per PV = what the
+   person's own finished classes paid per PV at their tier (kappa), x tier of the payout month x (1 - drop-off).
+   Tier from the PV of the month before the payout month (as the sheet does) (6,000 = 45%, 10,000 = 55%; +10 points for entrepreneurs,
+   cap 60%). Bonuses counted: Gold / Gold+ only. Weekly Rising Star bonuses are NOT counted (kept as a safety margin). */
+var LAGS = [0.3, 0.4, 0.3];
+function tierOf(v, ent) { var t = v >= 10000 ? 0.55 : v >= 6000 ? 0.45 : 0.35; return Math.min(0.6, t + (ent ? 0.1 : 0)); }
+function cpfTake(carry) { carry = Math.max(0, carry); return carry <= 500 ? 0 : carry <= 750 ? 0.6 * (carry - 500) : Math.floor(0.2 * carry); }
+function goldFor(ym, pv) {
+  if (ym >= 202610 && ym <= 202612) return (pv >= 4000 ? 300 : 0) + (pv >= 6000 ? 300 : 0);
+  return pv >= 6000 ? 400 : 0;
+}
+function kappaOf(r, ent) {
+  var sd = 0, sp = 0;
+  for (var i = 0; i < r.done.length; i++) {
+    var dn = moneyNum(r.done[i]), pd = moneyNum(r.pvDone[i]), t = moneyNum(r.tier[i]) / 100;
+    if (dn > 0 && pd > 0 && t > 0) { sd += dn; sp += pd * t; }
+  }
+  return sp > 0 ? sd / sp : 0;
+}
+/* o: { r, months[], ent, a (sheet drop-off), d (chosen), pv[] (PV per month index; months before cur = actual), cur (index of this month), cursub (PV already submitted this month) } */
+function planTable(o, idx) {
+  var r = o.r, f = o.a < 1 ? (1 - o.d) / (1 - o.a) : 1, k = kappaOf(r, o.ent), out = [];
+  idx.forEach(function (i) {
+    var done = Math.round(moneyNum(r.done[i])), prog = Math.round(moneyNum(r.prog[i]) * f), basic = Math.round(moneyNum(r.basic[i]));
+    var qtr = (o.pv[i - 1] || 0) + (o.pv[i - 2] || 0) + (o.pv[i - 3] || 0);
+    var t = tierOf(o.pv[i - 1] || 0, o.ent); if (qtr >= 18000) t = Math.max(t, Math.min(0.6, 0.55 + (o.ent ? 0.1 : 0)));
+    var nw = 0;
+    for (var q = 1; q <= 3; q++) { var j = i - q - 1; if (j >= 0) nw += Math.max(0, (o.pv[j] || 0) - (j === o.cur ? (o.cursub || 0) : 0)) * (j < o.cur ? 0 : 1) * LAGS[q - 1]; }
+    var neu = Math.round(nw * k * t * (1 - o.d)), bon = goldFor(o.months[i].ym || 0, o.pv[i] || 0);
+    if (i <= o.cur) bon = Math.max(bon, Math.round(moneyNum(r.bonus[i])));
+    var gross = done + prog + neu + basic + bon, ded = Math.round(cpfTake(done + prog + neu + basic) + 1);
+    out.push({ i: i, basic: basic, bon: bon, done: done, prog: prog, planc: neu, gross: gross, ded: ded, bank: gross - ded, pv: o.pv[i] || 0 });
+  });
+  return out;
+}
+/* Smallest PV that reaches `goal` in month gm. Tries a flat level in every month that can still help, and the same with the
+   first month lifted to 4,000 / 6,000 / 10,000 (tier and bonus steps). Returns null when nothing up to 30,000 a month works. */
+function planGoalPV(o, gm, goal) {
+  var cur = -1, first;
+  o.months.forEach(function (m, i) { if (cur < 0 && m.state === 'current') cur = i; });
+  first = Math.max(1, cur < 0 ? 1 : cur); o = Object.assign({}, o, { cur: cur });
+  var elig = []; for (var j = first; j <= gm - 2; j++) elig.push(j);
+  var best = null;
+  var base = function (L, lift) { var pv = (o.base || []).slice(); elig.forEach(function (j, n) { var v = L; if (n === 0 && lift) v = Math.max(L, lift); if (j === cur) v = Math.max(v, o.cursub || 0); pv[j] = v; }); return pv; };
+  if (!elig.length) return { ok: false, elig: elig, best: null };
+  for (var L = 0; L <= 30000; L += 500) {
+    [0, 4000, 6000, 10000].forEach(function (lift) {
+      var pv = base(L, lift), x = planTable(Object.assign({}, o, { pv: pv }), [gm])[0];
+      if (x.bank >= goal) {
+        var tot = elig.reduce(function (a, j) { return a + pv[j]; }, 0);
+        if (!best || tot < best.total) best = { total: tot, pv: pv, level: L, lift: lift };
+      }
+    });
+    if (best) break;
+  }
+  return { ok: !!best, elig: elig, best: best };
+}
 // GOAL-END
 function renderIncome(d) {
   var i = S.sel, r = d.rows, mo = d.months[i], fin = mo.state === 'final';
@@ -374,50 +438,73 @@ function goalCard(d, r) {
     '<div class="grow">I want $ <input class="pv" id="in_goal" type="text" inputmode="numeric" autocomplete="off" value="' + esc(g.amt) + '"> in my bank by ' +
     '<select class="wk" id="in_gm" style="width:auto">' + g.gms.map(function (k) { return '<option value="' + k + '"' + (k === g.gm ? ' selected' : '') + '>' + esc(d.months[k].label) + '</option>'; }).join('') + '</select></div>' +
     '<div class="drop"><div class="dt">Learners who don\'t finish <span>(My Income setting: ' + Math.round(g.a * 100) + '%)</span></div><div class="pills" id="pills"></div></div>' +
-    '<div class="gtab" id="goal_tab"></div><div class="gout" id="goal_out"></div></div>';
+    '<div class="gout" id="goal_out"></div><div class="gtab" id="goal_tab"></div></div>';
 }
 function wireGoal() {
   var d = S.data, r = d.rows, g = goalState(d); if (!g.gms.length || !$('in_goal')) return;
-  var idx = g.gms.filter(function (k) { return k <= g.gm; }).slice(-4);
+  var cur = -1; d.months.forEach(function (m, k) { if (cur < 0 && m.state === 'current') cur = k; });
+  var basePv = d.plan.pv.map(function (v, k) { return k < cur ? moneyNum(r.subPay[k + 1] != null && k + 1 === cur ? 0 : 0) : moneyNum(v); });
+  // months before this one: PV actually submitted = the tier-month figure of the next column
+  var actual = d.months.map(function (m, k) { return k + 1 < d.months.length ? moneyNum(r.subComm[k + 1]) : 0; });
+  basePv = d.plan.pv.map(function (v, k) { return k < cur ? actual[k] : moneyNum(v); });
+  var cursub = cur >= 0 ? moneyNum(r.subPay[cur]) : 0;
+  var base = function (dd) { return { r: r, months: d.months, ent: d.ent, a: g.a, d: dd, pv: basePv, base: basePv, cur: cur, cursub: cursub }; };
+  var weeks = function (v) { return Math.max(50, Math.round(v / 4.33 / 50) * 50); };
+  var cache = null;
   var draw = function () {
-    var gs = goalState(d), amt = moneyNum($('in_goal').value);
+    var gs = goalState(d), amt = moneyNum($('in_goal').value), gm = gs.gm;
+    var idx = gs.gms.filter(function (k) { return k <= gm; }).slice(-5);
     $('pills').innerHTML = dropChoices(gs.a).map(function (c) {
+      var pl = amt > 0 ? planGoalPV(base(c.v), gm, amt) : null, need = '';
+      if (pl && pl.ok) need = 'needs ' + pl.best.level.toLocaleString('en-US'); else if (pl) need = 'not possible';
       var on = Math.abs(c.v - gs.dv) < 1e-9, tag = Math.abs(c.v - gs.a) < 1e-9 ? 'your setting' : (c.pct === 10 ? 'best case' : '');
-      return '<button type="button" class="pill' + (on ? ' on' : '') + '" data-v="' + c.v + '">' + c.pct + '%<small>' + tag + '</small></button>';
+      return '<button type="button" class="pill' + (on ? ' on' : '') + '" data-v="' + c.v + '">' + c.pct + '%<small>' + (need || tag) + '</small></button>';
     }).join('');
     Array.prototype.forEach.call($('pills').querySelectorAll('button'), function (b) { b.onclick = function () { S.drop[S.id] = parseFloat(b.dataset.v); draw(); }; });
-    var cols = monthTable(r, idx, gs.a, gs.dv), last = cols[cols.length - 1];
-    var shade = function (c, rowHi) { return rowHi && Math.abs(gs.dv - gs.a) > 1e-9 ? ' class="hi"' : ''; };
-    var row = function (lab, sub, key, hi, cls) {
-      return '<tr' + (cls ? ' class="' + cls + '"' : '') + '><td>' + esc(lab) + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</td>' + cols.map(function (c) { return '<td' + shade(c, hi) + '>' + money(c[key]) + '</td>'; }).join('') + '</tr>';
-    };
+    var o = base(gs.dv), yours = planTable(o, [gm])[0], pl = amt > 0 ? planGoalPV(o, gm, amt) : null, pv = basePv, head, sub = '', canUse = false, planned = null;
+    var nm = function (k) { return d.months[k].label; };
+    if (!(amt > 0)) head = 'Type the amount you want in your bank.';
+    else if (yours.bank >= amt) { head = 'Your plan already reaches it: ' + money(yours.bank) + ' in ' + monShort(d.months[gm]) + '.'; sub = 'No change needed. Keep to your PV plan.'; }
+    else if (pl && pl.ok) {
+      pv = pl.best.pv; planned = pl; canUse = true;
+      var lv = pl.best.level, first = pl.elig[0];
+      head = 'Possible. Submit about ' + lv.toLocaleString('en-US') + ' PV a month.';
+      sub = 'From ' + monShort(d.months[first]) + (pl.elig.length > 1 ? ' to ' + monShort(d.months[pl.elig[pl.elig.length - 1]]) : '') + ', about ' + weeks(lv).toLocaleString('en-US') + ' PV a week' +
+        (pl.best.lift ? ' (lift ' + monShort(d.months[first]) + ' to ' + pl.best.lift.toLocaleString('en-US') + ' PV: it raises your tier or earns a bonus)' : '') +
+        '. PV after ' + monShort(d.months[pl.elig[pl.elig.length - 1]]) + ' is paid too late to help ' + monShort(d.months[gm]) + '.';
+    } else {
+      var ear = null;
+      gs.gms.forEach(function (k) { if (ear === null && k > gm) { var q = planGoalPV(o, k, amt); if (q.ok) ear = { k: k, q: q }; } });
+      if (ear) { head = 'Not possible by ' + nm(gm) + '. Earliest: ' + nm(ear.k) + '.'; sub = 'It needs about ' + ear.q.best.level.toLocaleString('en-US') + ' PV a month from ' + monShort(d.months[ear.q.elig[0]]) + '. Pick ' + nm(ear.k) + ' above to see that plan.'; }
+      else { head = 'Not possible by ' + nm(gm) + ' or any month shown (to ' + nm(gs.gms[gs.gms.length - 1]) + ').'; sub = 'The sheet shows only a few months ahead; a later month may work.'; }
+    }
+    var cols = planTable(Object.assign({}, o, { pv: pv }), idx), last = cols[cols.length - 1];
+    var hi = Math.abs(gs.dv - gs.a) > 1e-9;
+    var row = function (lab, sub2, key, h, cls) { return '<tr' + (cls ? ' class="' + cls + '"' : '') + '><td>' + esc(lab) + (sub2 ? '<small>' + esc(sub2) + '</small>' : '') + '</td>' + cols.map(function (c) { return '<td' + (h && hi ? ' class="hi"' : '') + '>' + money(c[key]) + '</td>'; }).join('') + '</tr>'; };
     var sec = function (t) { return '<tr class="hd"><td colspan="' + (cols.length + 1) + '">' + t + '</td></tr>'; };
-    $('goal_tab').innerHTML = '<table><tr><th></th>' + idx.map(function (k) { return '<th>' + esc(monShort(d.months[k])) + '</th>'; }).join('') + '</tr>' +
+    var pvRow = '<tr class="pvrow"><td>PV to submit<small>' + (canUse ? 'my plan, made for me' : 'your plan now') + '</small></td>' + cols.map(function (c) {
+      var helps = planned ? planned.elig.indexOf(c.i) >= 0 : false;
+      return '<td class="' + (helps ? 'blue' : '') + '">' + (c.i < cur ? '–' : (helps || !planned ? (c.pv ? c.pv.toLocaleString('en-US') : '–') : (c.i > gm - 2 ? 'too late' : (c.pv ? c.pv.toLocaleString('en-US') : '–')))) + '</td>'; }).join('') + '</tr>';
+    $('goal_tab').innerHTML = '<table><tr><th></th>' + idx.map(function (k) { return '<th>' + esc(monShort(d.months[k])) + '</th>'; }).join('') + '</tr>' + pvRow +
       sec('HOW YOU EARN IT') + row('Basic pay', '', 'basic') + row('Bonuses', '', 'bon') +
       row('Finished, not paid out yet', 'learners you have now', 'done') + row('Still in class', 'learners you have now', 'prog', true) +
       row('From PV you plan to submit', 'new learners', 'planc', true) + row('Gross pay', '', 'gross', false, 'tot') +
       sec('WHERE IT GOES') + row('In your bank', '', 'bank', true, 'bank') + row('Into your CPF and fund', '', 'ded', true, 'cpf') + '</table>';
-    var other = dropChoices(gs.a).filter(function (c) { return Math.abs(c.v - gs.dv) > 1e-9; }).map(function (c) {
-      var o = monthTable(r, [g.gm], gs.a, c.v)[0].bank; return 'At ' + c.pct + '% ' + monShort(d.months[g.gm]) + ' is ' + money(o) + (o >= amt && amt > 0 ? ', which reaches the goal' : '');
-    }).join('. ');
-    var head = !(amt > 0) ? 'Type the amount you want in your bank.' :
-      (last.bank >= amt ? 'At ' + Math.round(gs.dv * 100) + '%: ' + money(last.bank) + ' in ' + monShort(d.months[g.gm]) + ', ' + money(last.bank - amt) + ' above ' + money(amt) + '.'
-                        : 'At ' + Math.round(gs.dv * 100) + '%: ' + money(last.bank) + ' in ' + monShort(d.months[g.gm]) + ', ' + money(amt - last.bank) + ' short of ' + money(amt) + '.');
-    var verdict = '';
-    if (amt > 0 && last.bank < amt) {
-      var first = null, bestB = 0, bestK = g.gm;
-      g.gms.forEach(function (k) { var b = monthTable(r, [k], gs.a, gs.dv)[0].bank; if (b > bestB) { bestB = b; bestK = k; } if (first === null && b >= amt) first = k; });
-      var nm = function (k) { return d.months[k].label; };
-      if (first !== null && first > g.gm) head = 'Not possible by ' + nm(g.gm) + '. Earliest: ' + nm(first) + '.';
-      else if (first === null) head = 'Not possible in the months shown (to ' + nm(g.gms[g.gms.length - 1]) + ') at your current PV plan. The most you reach is ' + money(bestB) + ' in ' + nm(bestK) + '.';
-      else head = 'Not possible by ' + nm(g.gm) + ' at ' + Math.round(gs.dv * 100) + '%.';
-      verdict = ' You are ' + money(amt - last.bank) + ' short in ' + monShort(d.months[g.gm]) + (first === null ? '. Raise "PV you aim to submit" under Change my plan and check again.' : '.');
-    }
-    $('goal_out').innerHTML = '<div class="gl1">' + esc(head) + '</div><div class="gl">' + esc((verdict.trim() + ' ' + (other ? other + '.' : '')).trim()) + ' ' +
-      'Shaded rows are the ones the % changes; finished classes don\'t change. Uses your PV plan as it is now, bonuses as the sheet has them (later-year bonus rules not decided). Estimate only.</div>';
+    var btn = canUse ? '<button type="button" class="usebtn" id="usePlan">Use this plan<small>saves ' + planned.elig.map(function (k) { return monShort(d.months[k]) + ' ' + pv[k].toLocaleString('en-US'); }).join(' · ') + ' to your PV plan</small></button><div class="usemsg" id="useMsg"></div>' : '';
+    $('goal_out').innerHTML = '<div class="gans ' + (pl && !pl.ok && yours.bank < amt ? 'no' : (amt > 0 ? 'yes' : '')) + '">' + esc(head) + '<small>' + esc(sub) + '</small></div>' + btn +
+      '<div class="gl">' + esc('Estimate only, worked out with your own sheet\'s rules and your learners\' completion record. Weekly Rising Star bonuses are not counted, so the real figure can be a little higher. Bonuses for 2027 are not decided.') + '</div>';
+    var ub = $('usePlan');
+    if (ub) ub.onclick = function () {
+      ub.disabled = true; var msg = $('useMsg'); msg.textContent = 'Saving…';
+      var chain = Promise.resolve(), done = 0, last2 = null;
+      planned.elig.forEach(function (k) { chain = chain.then(function () { return call('savePlan', S.token, S.id, 'pv', k, pv[k]); }).then(function (nd) { done++; last2 = nd; }); });
+      chain.then(function () { S.data = last2; S.planOpen = false; S.goalMsg = 'Saved ✓ PV plan: ' + planned.elig.map(function (k) { return monShort(d.months[k]) + ' ' + pv[k].toLocaleString('en-US'); }).join(', '); render(); })
+        .catch(function (e) { ub.disabled = false; msg.textContent = 'Not saved' + (done ? ' (' + done + ' of ' + planned.elig.length + ' months were saved)' : '') + ': ' + String((e && e.message) || e) + ' Tap Use this plan to try again.'; });
+    };
+    if (S.goalMsg && $('useMsg')) { $('useMsg').textContent = S.goalMsg; }
   };
-  $('in_goal').oninput = function () { S.goal[g.key] = $('in_goal').value; draw(); };
-  $('in_gm').onchange = function () { S.gMonth[S.id] = +$('in_gm').value; render(); };
+  $('in_goal').oninput = function () { S.goal[g.key] = $('in_goal').value; S.goalMsg = ''; draw(); };
+  $('in_gm').onchange = function () { S.gMonth[S.id] = +$('in_gm').value; S.goalMsg = ''; render(); };
   draw();
 }
 function sel(id, v) { var n = num(v); return '<select class="wk" id="' + id + '">' + [0, 1, 2, 3, 4, 5].map(function (x) { return '<option' + (x === n ? ' selected' : '') + '>' + x + '</option>'; }).join('') + '</select>'; }
