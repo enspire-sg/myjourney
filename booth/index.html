@@ -120,6 +120,13 @@
   .chip small { display:block; font-size:11px; color:var(--muted); margin-top:auto; }
   .chip[aria-pressed=true] { background:var(--navy); border-color:var(--navy); color:#fff; }
   .chip[aria-pressed=true] small { color:#c9d4ea; }
+  /* Book for someone: week picker. Fixed two-column grid, never reflows when labels or content change. */
+  .lwkSeg { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:6px 0 10px; }
+  .lwkSeg button { min-height:48px; width:100%; padding:6px 8px; font-size:14px; line-height:1.25; }
+  .lwkSeg button[aria-pressed=true] { background:var(--navy); border-color:var(--navy); color:#fff; }
+  #lWkNote { min-height:20px; margin:0 0 8px; font-size:13px; color:var(--muted); }
+  #lGrid .chip[aria-disabled=true] { background:#eee; color:#888; border-color:#ddd; cursor:not-allowed; }
+  #lGrid .chip[aria-disabled=true] small { color:#888; }
   .bookingShiftPick { flex:1 1 calc(50% - 4px); min-width:220px; }
   .bookingShiftPick .chip { width:100%; min-height:56px; border-radius:12px; }
   .shiftRemarkSlot { min-height:206px; padding-top:5px; }
@@ -1049,6 +1056,12 @@
       <p class="sub" id="lateSub"></p>
       <label for="lWho">Who</label>
       <select id="lWho" style="width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:9px;font-size:16px"></select>
+      <label>Which week</label>
+      <div class="lwkSeg" id="lWk" role="group" aria-label="Which week">
+        <button type="button" class="ghost" id="lWkThis" aria-pressed="false">This week</button>
+        <button type="button" class="ghost" id="lWkNext" aria-pressed="true">Next week</button>
+      </div>
+      <p id="lWkNote"></p>
       <div id="lGrid"></div>
       <label for="lWhy">Reason — recorded against your name</label>
       <input id="lWhy" type="text" placeholder="Missed the deadline, agreed with Keson">
@@ -1082,7 +1095,7 @@
 
 <script>
   const API_URL = 'https://script.google.com/macros/s/AKfycbyPzSp6MnZawHioc_qWsbGfEAvxT61jYtLV-dHsbfysj_rDVhw0mL7WtvsxxNW7L71k/exec?api=1';
-  const SHELL_VERSION = '2026-12-05.3';
+  const SHELL_VERSION = '2026-12-07.1';
   const CACHE_VERSION = 'booth-booking-v1';
   const CACHE_KEY = 'booth.cache.booking.v1';
   var SSO_HANDOFF = '', EXPECTED_PERSON_ID = '', EXPECTED_CACHE_IDENTITY = '';
@@ -3228,51 +3241,79 @@
         o.textContent = n;
         sel.appendChild(o);
       });
-      sel.onchange = function () {
-        $('lGrid').innerHTML = '';
-        latePicks = {};
-        lateData = null;
-        if (!sel.value) return;
-        run('getBookingFor', [token, sel.value], function (b) {
-          lateData = b;
-          latePicks = b.current || {};
-          var host = $('lGrid');
-          host.innerHTML = '';
-          if (b.submittedAt) {
-            var note = document.createElement('div');
-            note.className = 'note ok';
-            note.textContent = 'Already booked on ' + b.submittedAt + '. Saving replaces it.';
-            host.appendChild(note);
-          }
-          b.days.forEach(function (d) {
-            var wrap = document.createElement('div');
-            wrap.className = 'day';
-            var h = document.createElement('h3');
-            h.innerHTML = d.day + ' <span>' + d.date + '</span>';
-            wrap.appendChild(h);
-            var row = document.createElement('div');
-            row.className = 'shifts';
-            d.shifts.forEach(function (sft) {
-              var c = document.createElement('div');
-              c.className = 'chip';
-              c.setAttribute('role', 'button');
-              c.setAttribute('aria-pressed',
-                (latePicks[d.day] || []).indexOf(sft) >= 0 ? 'true' : 'false');
-              c.innerHTML = sft + '<small>' + b.shiftTimes[sft] + '</small>';
-              c.onclick = function () {
-                var list = latePicks[d.day] || (latePicks[d.day] = []);
-                var i = list.indexOf(sft);
-                if (i >= 0) list.splice(i, 1); else list.push(sft);
-                c.setAttribute('aria-pressed', i >= 0 ? 'false' : 'true');
-              };
-              row.appendChild(c);
-            });
-            wrap.appendChild(row);
-            host.appendChild(wrap);
-          });
-        });
-      };
+      sel.onchange = function () { lateLoad_(); };
+      $('lWkThis').onclick = function () { lateWhich = 'this'; lateLoad_(); };
+      $('lWkNext').onclick = function () { lateWhich = 'next'; lateLoad_(); };
     }
+  }
+
+  /* Book for someone: the chosen week. 'next' is the default and the old behaviour. */
+  var lateWhich = 'next', lateSeq_ = 0;
+  function lateWeekButtons_(b) {
+    var w = (b && b.weeks) || (lateData && lateData.weeks);
+    $('lWkThis').setAttribute('aria-pressed', lateWhich === 'this' ? 'true' : 'false');
+    $('lWkNext').setAttribute('aria-pressed', lateWhich === 'next' ? 'true' : 'false');
+    if (w) {
+      $('lWkThis').textContent = 'This week ' + w.thisWeek.label;
+      $('lWkNext').textContent = 'Next week ' + w.nextWeek.label;
+    }
+    $('lWkNote').textContent = lateWhich === 'this'
+      ? 'This week is already running: past shifts are greyed out.' : '';
+  }
+  function lateLoad_() {
+    var sel = $('lWho'), seq = ++lateSeq_;
+    $('lGrid').innerHTML = '';
+    latePicks = {};
+    lateData = null;
+    lateWeekButtons_(null);
+    if (!sel.value) return;
+    run('getBookingFor', [token, sel.value, lateWhich], function (b) {
+      if (seq !== lateSeq_) return;   // a newer week/person choice already replaced this answer
+      lateData = b;
+      latePicks = {};
+      Object.keys(b.current || {}).forEach(function (k) { latePicks[k] = b.current[k].slice(); });
+      lateWeekButtons_(b);
+      var host = $('lGrid');
+      host.innerHTML = '';
+      if (b.submittedAt) {
+        var note = document.createElement('div');
+        note.className = 'note ok';
+        note.textContent = 'Already booked on ' + b.submittedAt + '. Saving replaces it.';
+        host.appendChild(note);
+      }
+      b.days.forEach(function (d) {
+        var wrap = document.createElement('div');
+        wrap.className = 'day';
+        var h = document.createElement('h3');
+        h.innerHTML = d.day + ' <span>' + d.date + '</span>';
+        wrap.appendChild(h);
+        var row = document.createElement('div');
+        row.className = 'shifts';
+        d.shifts.forEach(function (sft, si) {
+          var c = document.createElement('div');
+          var isPast = !!(d.past && d.past[si]);
+          c.className = 'chip';
+          c.setAttribute('role', 'button');
+          c.setAttribute('aria-pressed',
+            (latePicks[d.day] || []).indexOf(sft) >= 0 ? 'true' : 'false');
+          c.innerHTML = sft + '<small>' + b.shiftTimes[sft] + '</small>';
+          if (isPast) {
+            c.setAttribute('aria-disabled', 'true');
+            c.title = 'Already started';
+          } else {
+            c.onclick = function () {
+              var list = latePicks[d.day] || (latePicks[d.day] = []);
+              var i = list.indexOf(sft);
+              if (i >= 0) list.splice(i, 1); else list.push(sft);
+              c.setAttribute('aria-pressed', i >= 0 ? 'false' : 'true');
+            };
+          }
+          row.appendChild(c);
+        });
+        wrap.appendChild(row);
+        host.appendChild(wrap);
+      });
+    });
   }
 
   $('lSave').onclick = function () {
@@ -3281,15 +3322,18 @@
     $('bookingEmailNotice').textContent = '';
     self.disabled = true;
     var bookingWho = $('lWho').value;
-    writeRun_('saveBookingFor', [token, bookingWho, latePicks, $('lWhy').value, allocWeek],
-        'Booking for ' + bookingWho,
+    var bookingWhich = lateWhich;
+    writeRun_('saveBookingFor', [token, bookingWho, latePicks, $('lWhy').value, allocWeek, bookingWhich],
+        'Booking for ' + bookingWho + (bookingWhich === 'this' ? ' (this week)' : ' (next week)'),
         function (a) {
           self.disabled = false;
           $('lWhy').value = '';
-          $('lGrid').innerHTML = '<div class="note ok">Saved \u2713 Booking for ' + bookingWho + '.</div>';
+          $('lGrid').innerHTML = '<div class="note ok">Saved \u2713 Booking for ' + bookingWho + (bookingWhich === 'this' ? ' (this week)' : ' (next week)') + '.</div>';
           showEmailNotice_(a);
           $('lWho').value = '';
           latePicks = {};
+          lateWhich = 'next';
+          lateWeekButtons_(null);
           renderAll(a);
         });
     setTimeout(function () { self.disabled = false; }, 8000);
