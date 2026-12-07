@@ -373,14 +373,7 @@ function renderIncome(d) {
   if (!fin) {
     h += goalCard(d, r);
   }
-  // plan (closed by default; stays in the DOM so wireInputs and savePlan work unchanged)
-  var ro = i === 0;
-  h += '<div class="card"><details id="planBox"' + (S.planOpen ? ' open' : '') + ' style="border-top:0"><summary style="padding-top:0">Rising Star weeks (optional) <span id="saved" class="saved">' + (S.saved ? 'Saved ✓' : '') + '</span></summary>';
-  h += '<div class="plansub">' + (ro ? 'last month - set by the sync' : 'blue = you type · saves to the sheet') + '</div>';
-  if (ro || fin) h += '<div class="row"><div class="k">PV you aimed to submit<small>in ' + esc(mo.label) + '</small></div><div class="v"><span class="ro">' + esc(fmt(d.plan.pv[i])) + '</span></div></div>';
-  h += '<div class="row"><div class="k">Double Rising Star weeks<small>0 = auto from PV plan</small></div><div class="v">' + (ro ? '<span class="ro">' + esc(num(d.plan.dbl[i])) + '</span>' : sel('in_dbl', d.plan.dbl[i])) + '</div></div>';
-  h += '<label class="chk"><input type="checkbox" id="in_run"' + (d.plan.run ? ' checked' : '') + '> Assume Rising Star every week <small style="color:var(--grey)">(not only planned ones)</small></label>';
-  h += '<div class="msg">' + esc(d.plan.msg) + '</div></details></div>';
+  // The "Rising Star weeks (optional)" card was removed 7 Dec 2026 (Li Wei). The sheet works the weeks out from the PV plan.
   // what you receive: how you earn it -> where it goes -> on top from Enspire. No minus signs: CPF is the person's money.
   var pl = payLines(r, i);
   var sec = function (t) { return '<div class=\"sec\">' + esc(t) + '</div>'; };
