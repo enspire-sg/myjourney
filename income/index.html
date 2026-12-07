@@ -403,7 +403,17 @@ function wireGoal() {
     var head = !(amt > 0) ? 'Type the amount you want in your bank.' :
       (last.bank >= amt ? 'At ' + Math.round(gs.dv * 100) + '%: ' + money(last.bank) + ' in ' + monShort(d.months[g.gm]) + ', ' + money(last.bank - amt) + ' above ' + money(amt) + '.'
                         : 'At ' + Math.round(gs.dv * 100) + '%: ' + money(last.bank) + ' in ' + monShort(d.months[g.gm]) + ', ' + money(amt - last.bank) + ' short of ' + money(amt) + '.');
-    $('goal_out').innerHTML = '<div class="gl1">' + esc(head) + '</div><div class="gl">' + esc(other) + (other ? '. ' : '') +
+    var verdict = '';
+    if (amt > 0 && last.bank < amt) {
+      var first = null, bestB = 0, bestK = g.gm;
+      g.gms.forEach(function (k) { var b = monthTable(r, [k], gs.a, gs.dv)[0].bank; if (b > bestB) { bestB = b; bestK = k; } if (first === null && b >= amt) first = k; });
+      var nm = function (k) { return d.months[k].label; };
+      if (first !== null && first > g.gm) head = 'Not possible by ' + nm(g.gm) + '. Earliest: ' + nm(first) + '.';
+      else if (first === null) head = 'Not possible in the months shown (to ' + nm(g.gms[g.gms.length - 1]) + ') at your current PV plan. The most you reach is ' + money(bestB) + ' in ' + nm(bestK) + '.';
+      else head = 'Not possible by ' + nm(g.gm) + ' at ' + Math.round(gs.dv * 100) + '%.';
+      verdict = ' You are ' + money(amt - last.bank) + ' short in ' + monShort(d.months[g.gm]) + (first === null ? '. Raise "PV you aim to submit" under Change my plan and check again.' : '.');
+    }
+    $('goal_out').innerHTML = '<div class="gl1">' + esc(head) + '</div><div class="gl">' + esc((verdict.trim() + ' ' + (other ? other + '.' : '')).trim()) + ' ' +
       'Shaded rows are the ones the % changes; finished classes don\'t change. Uses your PV plan as it is now, bonuses as the sheet has them (later-year bonus rules not decided). Estimate only.</div>';
   };
   $('in_goal').oninput = function () { S.goal[g.key] = $('in_goal').value; draw(); };
