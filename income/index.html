@@ -76,7 +76,7 @@
   .gans small { display:block; font-size:12px; font-weight:400; color:#333; margin-top:4px; }
   .gtab input.pvin { width:100%; box-sizing:border-box; min-height:36px; border:1px solid #cfd6e4; border-radius:8px; text-align:right; font-size:13px; padding:2px 4px; background:#fff; color:#1f4fb0; font-weight:700; } .gtab input.pvin::placeholder { color:#999; font-weight:400; font-size:11px; }
   .gtab td.blue { background:#e3edff; color:#1f4fb0; font-weight:700; } .gtab tr.pvrow td { font-size:14px; }
-  .goalline { display:flex; justify-content:space-between; align-items:center; background:#e8eef7; border-color:#9fb4d8; color:var(--navy); font-weight:600; font-size:14px; cursor:pointer; min-height:44px; } .goalline b { white-space:nowrap; margin-left:8px; }
+  .goalline { display:flex; justify-content:space-between; align-items:center; background:#e8eef7; border-color:#9fb4d8; color:var(--navy); font-weight:600; font-size:14px; cursor:pointer; min-height:44px; } .goalline b { white-space:nowrap; margin-left:8px; } .goalline small { display:block; font-weight:400; font-size:12px; color:var(--grey); }
   .savedrow td { color:#777; font-size:12px; } .savedrow small { color:#999; }
   .savednote { background:#fce8d5; color:#7a3e00; border-radius:10px; padding:8px 10px; margin:8px 0; font-weight:600; font-size:13px; }
   .pvabar { height:12px; background:var(--band); border-radius:999px; position:relative; margin:14px 0 26px; } .pvabar i { display:block; height:100%; background:var(--navy); border-radius:999px; }
@@ -444,7 +444,7 @@ function renderIncome(d) {
        (ns.top ? esc(ns.head) : '<b>' + esc(ns.gap.toLocaleString('en-US')) + ' PV</b> to go') + '</div><div class="bar"><i style="width:' + ns.pct + '%"></i></div><div class="why">' + esc(ns.why) + '</div>' + paceLine(d, r, i, mo) + '</div>';
   if (!fin && goalState(d).gms.length) {
     var gst = goalState(d);
-    h += '<div class="card goalline" id="goalLine" role="button" tabindex="0"><span>🎯 My goal: $' + esc(gst.amt) + ' in my bank by ' + esc(d.months[gst.gm].label) + '</span><b>Plan it ›</b></div>';
+    h += '<div class="card goalline" id="goalLine" role="button" tabindex="0"><span>🎯 My goal<small>Work out the PV you need</small></span><b>Open ›</b></div>';
   }
   // The "Rising Star weeks (optional)" card was removed 7 Dec 2026 (Li Wei). The sheet works the weeks out from the PV plan.
   // what you receive: how you earn it -> where it goes -> on top from Enspire. No minus signs: CPF is the person's money.
