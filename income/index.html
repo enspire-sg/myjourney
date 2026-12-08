@@ -77,6 +77,8 @@
   .gtab input.pvin { width:100%; box-sizing:border-box; min-height:36px; border:1px solid #cfd6e4; border-radius:8px; text-align:right; font-size:13px; padding:2px 4px; background:#fff; color:#1f4fb0; font-weight:700; } .gtab input.pvin::placeholder { color:#999; font-weight:400; font-size:11px; }
   .gtab td.blue { background:#e3edff; color:#1f4fb0; font-weight:700; } .gtab tr.pvrow td { font-size:14px; }
   .goalline { display:flex; justify-content:space-between; align-items:center; background:#e8eef7; border-color:#9fb4d8; color:var(--navy); font-weight:600; font-size:14px; cursor:pointer; min-height:44px; } .goalline b { white-space:nowrap; margin-left:8px; }
+  .savedrow td { color:#777; font-size:12px; } .savedrow small { color:#999; }
+  .savednote { background:#fce8d5; color:#7a3e00; border-radius:10px; padding:8px 10px; margin:8px 0; font-weight:600; font-size:13px; }
   .pvabar { height:12px; background:var(--band); border-radius:999px; position:relative; margin:14px 0 26px; } .pvabar i { display:block; height:100%; background:var(--navy); border-radius:999px; }
   .pvabar b { position:absolute; top:-4px; width:2px; height:20px; background:#999; } .pvabar span { position:absolute; top:18px; font-size:10px; color:var(--grey); transform:translateX(-50%); white-space:nowrap; }
   .pvapill { display:block; border-radius:10px; padding:6px 10px; margin-top:8px; font-size:12px; font-weight:700; } .pvapill.ahead, .pvapill.done { background:#e2efda; color:#2b5a1e; } .pvapill.behind { background:#fce8d5; color:#7a3e00; }
@@ -499,7 +501,7 @@ function wireGoal() {
     var o = base(gs.dv, true);
     // once the person types a number, the rest of the row starts from the made-for-you plan (if there is one), not from zero
     if (edited && pl && pl.ok) { var ed0 = S.edit[S.id]; o.pv = pl.best.pv.slice(); Object.keys(ed0).forEach(function (k) { o.pv[+k] = moneyNum(ed0[k]); }); }
-    var yours = planTable(o, [gm])[0], pv = o.pv, head, sub = '', canUse = false, planned = null;
+    var yours = planTable(o, [gm])[0], pv = o.pv, head, sub = '', canUse = false, planned = null, savedNote = '';
     var nm = function (k) { return d.months[k].label; };
     if (!(amt > 0)) head = 'Type the amount you want in your bank.';
     else if (edited) {
@@ -507,11 +509,12 @@ function wireGoal() {
       head = gap > 0 ? 'Your PV: ' + money(yours.bank) + ' in ' + monShort(d.months[gm]) + ', ' + money(gap) + ' short.' : 'Your PV reaches it: ' + money(yours.bank) + ' in ' + monShort(d.months[gm]) + '.';
       sub = 'You changed the PV row. Change the goal amount to get a made-for-you plan again.';
     }
-    else if (yours.bank >= amt) { head = 'Your plan already reaches it: ' + money(yours.bank) + ' in ' + monShort(d.months[gm]) + '.'; sub = 'No change needed. Keep to your PV plan.'; }
+    else if (yours.bank >= amt) { head = 'Your saved plan already reaches it: ' + money(yours.bank) + ' in ' + monShort(d.months[gm]) + '.'; sub = 'No change needed. Keep to your PV plan.'; }
     else if (pl && pl.ok) {
       pv = pl.best.pv; planned = pl; canUse = true;
       var lv = pl.best.level, first = pl.elig[0];
       head = 'Possible. Submit about ' + lv.toLocaleString('en-US') + ' PV a month.';
+      savedNote = 'Your saved plan reaches ' + money(yours.bank) + ' in ' + monShort(d.months[gm]) + ': ' + money(amt - yours.bank) + ' short.';
       sub = 'From ' + monShort(d.months[first]) + (pl.elig.length > 1 ? ' to ' + monShort(d.months[pl.elig[pl.elig.length - 1]]) : '') + ', about ' + weeks(lv).toLocaleString('en-US') + ' PV a week' +
         (pl.best.lift ? ' (lift ' + monShort(d.months[first]) + ' to ' + pl.best.lift.toLocaleString('en-US') + ' PV: it raises your tier or earns a bonus)' : '') +
         '. PV after ' + monShort(d.months[pl.elig[pl.elig.length - 1]]) + ' is paid too late to help ' + monShort(d.months[gm]) + '.';
@@ -531,14 +534,18 @@ function wireGoal() {
       if (!canEdit(c.i)) return '<td>–</td>';
       var late = planned && !helps && c.i > gm - 2;
       return '<td class="' + (helps ? 'blue' : '') + '"><input class="pvin" data-k="' + c.i + '" type="text" inputmode="numeric" autocomplete="off" value="' + (late ? '' : (c.pv ? c.pv : '')) + '" placeholder="' + (late ? 'too late' : '0') + '"></td>'; }).join('') + '</tr>';
-    $('goal_tab').innerHTML = '<table><tr><th></th>' + idx.map(function (k) { return '<th>' + esc(monShort(d.months[k])) + '</th>'; }).join('') + '</tr>' + pvRow +
+    var savedPv = function (k) { return moneyNum(d.plan.pv[k]); }, differs = false;
+    cols.forEach(function (c) { if (canEdit(c.i) && !(planned && !(planned.elig.indexOf(c.i) >= 0) && c.i > gm - 2) && Math.round(moneyNum(c.pv)) !== Math.round(savedPv(c.i))) differs = true; });
+    var savedRow = differs ? '<tr class="savedrow"><td>Saved plan<small>what is saved now</small></td>' + cols.map(function (c) { return canEdit(c.i) ? '<td>' + (savedPv(c.i) ? savedPv(c.i).toLocaleString('en-US') : '–') + '</td>' : '<td>–</td>'; }).join('') + '</tr>' : '';
+    $('goal_tab').innerHTML = '<table><tr><th></th>' + idx.map(function (k) { return '<th>' + esc(monShort(d.months[k])) + '</th>'; }).join('') + '</tr>' + savedRow + pvRow +
       sec('HOW YOU EARN IT') + row('Basic pay', '', 'basic') + row('Bonuses', '', 'bon') +
       row('Finished, not paid out yet', 'learners you have now', 'done') + row('Still in class', 'learners you have now', 'prog', true) +
       row('From PV you plan to submit', 'new learners', 'planc', true) + row('Gross pay', '', 'gross', false, 'tot') +
       sec('WHERE IT GOES') + row('In your bank', '', 'bank', true, 'bank') + row('Into your CPF and fund', '', 'ded', true, 'cpf') + '</table>';
     var saveKs = canUse ? planned.elig.slice() : (edited && pl && pl.ok ? pl.elig.concat(Object.keys(S.edit[S.id]).map(Number)).filter(function (k, n, arr) { return arr.indexOf(k) === n; }).sort(function (x, y) { return x - y; }) : Object.keys(S.edit[S.id] || {}).map(Number));
-    var btn = saveKs.length && amt >= 0 ? '<button type="button" class="usebtn" id="usePlan">' + (canUse ? 'Use this plan' : 'Save my PV') + '<small>saves ' + saveKs.map(function (k) { return monShort(d.months[k]) + ' ' + moneyNum(pv[k]).toLocaleString('en-US'); }).join(' · ') + ' to your PV plan</small></button><div class="usemsg" id="useMsg"></div>' : '<div class="usemsg" id="useMsg"></div>';
-    $('goal_out').innerHTML = '<div class="gans ' + (pl && !pl.ok && yours.bank < amt ? 'no' : (amt > 0 ? 'yes' : '')) + '">' + esc(head) + '<small>' + esc(sub) + '</small></div>' + btn +
+    saveKs = saveKs.filter(function (k) { return Math.round(moneyNum(pv[k])) !== Math.round(savedPv(k)); });
+    var btn = saveKs.length && amt >= 0 ? '<button type="button" class="usebtn" id="usePlan">' + 'Save this PV plan' + '<small>saves ' + saveKs.map(function (k) { return monShort(d.months[k]) + ' ' + moneyNum(pv[k]).toLocaleString('en-US'); }).join(' · ') + ' to your PV plan</small></button><div class="usemsg" id="useMsg"></div>' : '<div class="usemsg" id="useMsg"></div>';
+    $('goal_out').innerHTML = '<div class="gans ' + (pl && !pl.ok && yours.bank < amt ? 'no' : (amt > 0 ? 'yes' : '')) + '">' + esc(head) + '<small>' + esc(sub) + '</small></div>' + (savedNote ? '<div class="savednote">' + esc(savedNote) + '</div>' : '') + btn +
       '<div class="gl">' + esc('Estimate only, worked out with your own sheet\'s rules and your learners\' completion record. Weekly Rising Star bonuses are not counted, so the real figure can be a little higher. Jan and Feb 2027 count the same Gold $300 + Gold+ $300 as Q4. That is an assumption, not confirmed.') + '</div>';
     var ub = $('usePlan');
     Array.prototype.forEach.call($('goal_tab').querySelectorAll('input.pvin'), function (inp) {
