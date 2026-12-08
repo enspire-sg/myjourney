@@ -208,7 +208,7 @@ function pvNum(v) { var n = parseFloat(String(v == null ? '' : v).replace(/[^0-9
    next month's SUV, which is not known yet). */
 function nextStep(o) {
   if (!o || o.state !== 'current') return null;
-  var pv = pvNum(o.pv), q4 = o.ym >= 202610 && o.ym <= 202612;
+  var pv = pvNum(o.pv), q4 = o.ym >= 202610 && o.ym <= 202702;
   var hasNext = !!o.nextLabel, qtrTop = o.nextQtr != null && pvNum(o.nextQtr) >= 18000;
   var steps = q4 ? [[4000, 'Gold bonus: +$300 in your bank this month.'], [6000, 'Gold+ bonus: another +$300 this month (total $600).']]
                  : [[6000, 'Gold+ bonus: +$400 in your bank this month.']];
@@ -245,7 +245,7 @@ function goalPlan(o) {
   var rate = (sp > 0 && gross > 0 && net > 0) ? (sd / sp) * (1 - drop) * Math.min(1, net / gross) : 0;
   if (!(rate > 0)) return { state: 'noplan', lines: ['Add a PV plan first.', 'There is no PV with commission on it yet, so a goal cannot be worked out.'] };
   var gap = goal - bank, extraPv = Math.ceil(gap / rate / 100) * 100, pv = moneyNum(o.subPay), after = pv + extraPv;
-  var q4 = o.ym >= 202610 && o.ym <= 202612;
+  var q4 = o.ym >= 202610 && o.ym <= 202702;
   var marks = (q4 ? [[4000, 'Gold bonus (+$300)'], [6000, 'Gold+ bonus (+$300 more)']] : [[6000, 'Gold+ bonus (+$400)']])
     .concat(o.ent ? [[6000, 'a higher tier'], [10000, 'a higher tier']] : [[6000, 'tier 45%'], [10000, 'tier 55%']]);
   var unlocks = [];
@@ -305,7 +305,7 @@ var LAGS = [0.3, 0.4, 0.3];
 function tierOf(v, ent) { var t = v >= 10000 ? 0.55 : v >= 6000 ? 0.45 : 0.35; return Math.min(0.6, t + (ent ? 0.1 : 0)); }
 function cpfTake(carry) { carry = Math.max(0, carry); return carry <= 500 ? 0 : carry <= 750 ? 0.6 * (carry - 500) : Math.floor(0.2 * carry); }
 function goldFor(ym, pv) {
-  if (ym >= 202610 && ym <= 202612) return (pv >= 4000 ? 300 : 0) + (pv >= 6000 ? 300 : 0);
+  if (ym >= 202610 && ym <= 202702) return (pv >= 4000 ? 300 : 0) + (pv >= 6000 ? 300 : 0);
   return pv >= 6000 ? 400 : 0;
 }
 function kappaOf(r, ent) {
@@ -504,7 +504,7 @@ function wireGoal() {
     var saveKs = canUse ? planned.elig.slice() : (edited && pl && pl.ok ? pl.elig.concat(Object.keys(S.edit[S.id]).map(Number)).filter(function (k, n, arr) { return arr.indexOf(k) === n; }).sort(function (x, y) { return x - y; }) : Object.keys(S.edit[S.id] || {}).map(Number));
     var btn = saveKs.length && amt >= 0 ? '<button type="button" class="usebtn" id="usePlan">' + (canUse ? 'Use this plan' : 'Save my PV') + '<small>saves ' + saveKs.map(function (k) { return monShort(d.months[k]) + ' ' + moneyNum(pv[k]).toLocaleString('en-US'); }).join(' · ') + ' to your PV plan</small></button><div class="usemsg" id="useMsg"></div>' : '<div class="usemsg" id="useMsg"></div>';
     $('goal_out').innerHTML = '<div class="gans ' + (pl && !pl.ok && yours.bank < amt ? 'no' : (amt > 0 ? 'yes' : '')) + '">' + esc(head) + '<small>' + esc(sub) + '</small></div>' + btn +
-      '<div class="gl">' + esc('Estimate only, worked out with your own sheet\'s rules and your learners\' completion record. Weekly Rising Star bonuses are not counted, so the real figure can be a little higher. Bonuses for 2027 are not decided.') + '</div>';
+      '<div class="gl">' + esc('Estimate only, worked out with your own sheet\'s rules and your learners\' completion record. Weekly Rising Star bonuses are not counted, so the real figure can be a little higher. Jan and Feb 2027 count the same Gold $300 + Gold+ $300 as Q4. That is an assumption, not confirmed.') + '</div>';
     var ub = $('usePlan');
     Array.prototype.forEach.call($('goal_tab').querySelectorAll('input.pvin'), function (inp) {
       inp.onchange = function () { var ed = S.edit[S.id] = S.edit[S.id] || {}; var v = Math.max(0, Math.round(moneyNum(inp.value))); ed[inp.dataset.k] = v; S.goalMsg = ''; draw(); };
