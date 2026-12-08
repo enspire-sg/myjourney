@@ -79,7 +79,7 @@
   .goalline { display:flex; justify-content:space-between; align-items:center; background:#e8eef7; border-color:#9fb4d8; color:var(--navy); font-weight:600; font-size:14px; cursor:pointer; min-height:44px; } .goalline b { white-space:nowrap; margin-left:8px; }
   .pvabar { height:12px; background:var(--band); border-radius:999px; position:relative; margin:14px 0 26px; } .pvabar i { display:block; height:100%; background:var(--navy); border-radius:999px; }
   .pvabar b { position:absolute; top:-4px; width:2px; height:20px; background:#999; } .pvabar span { position:absolute; top:18px; font-size:10px; color:var(--grey); transform:translateX(-50%); white-space:nowrap; }
-  .pvapill { display:inline-block; border-radius:999px; padding:3px 10px; font-size:12px; font-weight:700; } .pvapill.ahead, .pvapill.done { background:#e2efda; color:#2b5a1e; } .pvapill.behind { background:#fce8d5; color:#7a3e00; }
+  .pvapill { display:block; border-radius:10px; padding:6px 10px; margin-top:8px; font-size:12px; font-weight:700; } .pvapill.ahead, .pvapill.done { background:#e2efda; color:#2b5a1e; } .pvapill.behind { background:#fce8d5; color:#7a3e00; }
   .usebtn { width:100%; min-height:52px; background:#1f3b6e; color:#fff; border:0; border-radius:12px; font-size:16px; font-weight:700; margin-top:6px; } .usebtn small { display:block; font-size:11px; font-weight:400; opacity:.9; } .usebtn:disabled { opacity:.6; }
   .usemsg { min-height:34px; font-size:13px; font-weight:700; color:#2b5a1e; margin:4px 0; }
   .saved { font-weight:700; color:#2b5a1e; display:inline-block; min-width:70px; }
@@ -375,26 +375,18 @@ function planVsActual(o) {
     scale: scale, pct: Math.min(100, Math.round(sub / scale * 100)), marks: marks.map(function (m) { return { at: m[0], label: m[1], pos: Math.round(m[0] / scale * 100) }; }) };
 }
 // GOAL-END
-function pvaCard(d, r, i, mo) {
-  var h = '';
-  if (mo.state === 'current' && d.plan && d.plan.pv) {
-    var nowD = new Date(), pva = planVsActual({ ym: mo.ym || 0, planned: d.plan.pv[i], sub: r.subPay[i], day: nowD.getDate(), dim: new Date(nowD.getFullYear(), nowD.getMonth() + 1, 0).getDate() });
-    if (pva) {
-      var pvaTxt = pva.state === 'done' ? 'You have reached your planned ' + pva.planned.toLocaleString('en-US') + ' PV.'
-        : 'By today you planned about ' + pva.expected.toLocaleString('en-US') + '. You are at ' + pva.sub.toLocaleString('en-US') + ', so you are ' + (pva.state === 'ahead' ? 'ahead' : 'behind') + '. About ' + pva.perDay.toLocaleString('en-US') + ' PV a day gets you to ' + pva.planned.toLocaleString('en-US') + '.';
-      h += '<div class="card pva"><h2>My PV plan<small>' + esc(mo.label) + '</small></h2><div class="tiles">' +
-        '<div class="tile"><div class="v">' + pva.planned.toLocaleString('en-US') + '</div><div class="l">Planned</div></div>' +
-        '<div class="tile"><div class="v">' + pva.sub.toLocaleString('en-US') + '</div><div class="l">Submitted</div></div>' +
-        '<div class="tile"><div class="v">' + pva.left.toLocaleString('en-US') + '</div><div class="l">Still to go</div></div></div>' +
-        '<div class="pvabar"><i style="width:' + pva.pct + '%"></i>' + pva.marks.map(function (m) { return '<b style="left:' + m.pos + '%"></b><span style="left:' + Math.min(m.pos, 90) + '%">' + esc(m.label) + '</span>'; }).join('') + '</div>' +
-        '<span class="pvapill ' + pva.state + '">' + (pva.state === 'done' ? 'Plan reached' : pva.state === 'ahead' ? 'Ahead of pace' : 'Behind pace') + '</span><div class="why">' + esc(pvaTxt) + '</div></div>';
-    }
-  }
-  return h;
+/* One pace line for the Next Step card: saved PV plan for the open month against PV submitted so far (8 Dec 2026). Empty when no plan. */
+function paceLine(d, r, i, mo) {
+  if (mo.state !== 'current' || !d.plan || !d.plan.pv) return '';
+  var nowD = new Date(), p = planVsActual({ ym: mo.ym || 0, planned: d.plan.pv[i], sub: r.subPay[i], day: nowD.getDate(), dim: new Date(nowD.getFullYear(), nowD.getMonth() + 1, 0).getDate() });
+  if (!p) return '';
+  var txt = p.state === 'done' ? 'Your plan of ' + p.planned.toLocaleString('en-US') + ' PV: reached.'
+    : 'Your plan ' + p.planned.toLocaleString('en-US') + ' PV: ' + (p.state === 'ahead' ? 'ahead of pace' : 'behind pace') + ' (planned ' + p.expected.toLocaleString('en-US') + ' by today, you are at ' + p.sub.toLocaleString('en-US') + '). About ' + p.perDay.toLocaleString('en-US') + ' PV a day.';
+  return '<div class="pvapill ' + p.state + '">' + esc(txt) + '</div>';
 }
 function renderGoalTab(d) {
   var r = d.rows, mo = d.months[S.sel], fin = mo.state === 'final';
-  var h = pvaCard(d, r, S.sel, mo) + goalCard(d, r);
+  var h = goalCard(d, r);
   return goalState(d).gms.length ? h : '<div class="card"><h2>My goal</h2><div class="why">All months shown are finished, so there is nothing to plan.</div></div>';
 }
 function renderIncome(d) {
@@ -411,7 +403,7 @@ function renderIncome(d) {
        '<div class="tile"><div class="v">' + esc(r.rsCash[i] && r.rsCash[i] !== '–' ? r.rsCash[i] : (r.rsStreak[i] || '–')) + '</div><div class="l">bonus clocked</div></div></div>';
   var ns = nextStep({ state: mo.state, ym: mo.ym || 0, pv: r.subPay[i], ent: d.ent, nextQtr: d.months[i + 1] ? r.subQtr[i + 1] : null, nextLabel: d.months[i + 1] ? d.months[i + 1].label : '' });
   if (ns) h += '<div class="card next"><h2>Next step<small>' + esc(mo.label) + '</small></h2><div class="big">' +
-       (ns.top ? esc(ns.head) : '<b>' + esc(ns.gap.toLocaleString('en-US')) + ' PV</b> to go') + '</div><div class="bar"><i style="width:' + ns.pct + '%"></i></div><div class="why">' + esc(ns.why) + '</div></div>';
+       (ns.top ? esc(ns.head) : '<b>' + esc(ns.gap.toLocaleString('en-US')) + ' PV</b> to go') + '</div><div class="bar"><i style="width:' + ns.pct + '%"></i></div><div class="why">' + esc(ns.why) + '</div>' + paceLine(d, r, i, mo) + '</div>';
   if (!fin && goalState(d).gms.length) {
     var gst = goalState(d);
     h += '<div class="card goalline" id="goalLine" role="button" tabindex="0"><span>🎯 My goal: $' + esc(gst.amt) + ' in my bank by ' + esc(d.months[gst.gm].label) + '</span><b>Plan it ›</b></div>';
