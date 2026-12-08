@@ -27,7 +27,8 @@
     /* Held at the narrow width even when the shell widens for the Bells guide, so the buttons are
        in the same place on every page. The shell's two paddings come off, or the row would sit
        14px wider at each end than the cards under it. */
-    .brand{display:grid;gap:10px;margin:4px auto 18px;width:min(100%,calc(var(--shell) - var(--shell-pad) * 2));padding-top:env(safe-area-inset-top, 0px);padding-left:env(safe-area-inset-left, 0px);padding-right:env(safe-area-inset-right, 0px)}.brand-head{display:flex;align-items:center;justify-content:space-between;gap:12px}.brand-l{display:flex;align-items:center;gap:12px}.brand-quick{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:10px}.brand-quick .btn{width:100%;min-height:46px}.brand-nav{justify-content:flex-start}.mark{display:grid;place-items:center;width:40px;height:40px;border:1px solid rgba(245,193,79,.45);border-radius:13px;background:linear-gradient(145deg,rgba(245,193,79,.22),rgba(245,193,79,.04));color:var(--gold);font-weight:900}.brand strong{display:block;letter-spacing:.16em;font-size:12px}.brand span{color:var(--muted);font-size:12px}.freshness-slot{width:min(100%,calc(var(--shell) - var(--shell-pad) * 2));min-height:18px;margin:-12px auto 4px;color:var(--muted);font-size:11px;line-height:18px}.freshness-slot.not-refreshed{color:#ffd98a}.boot-skeleton{display:grid;gap:12px;margin-top:18px}.boot-skeleton i{display:block;height:12px;border-radius:99px;background:linear-gradient(90deg,#1a2940 20%,#2b3e5d 50%,#1a2940 80%);background-size:200% 100%;animation:boot-shimmer 1.2s linear infinite}.boot-skeleton i:nth-child(2){width:72%}.boot-skeleton i:nth-child(3){width:46%}@keyframes boot-shimmer{to{background-position:-200% 0}}
+    .brand{display:grid;gap:10px;margin:4px auto 18px;width:min(100%,calc(var(--shell) - var(--shell-pad) * 2));padding-top:env(safe-area-inset-top, 0px);padding-left:env(safe-area-inset-left, 0px);padding-right:env(safe-area-inset-right, 0px)}.brand-head{display:flex;align-items:center;justify-content:space-between;gap:12px}.brand-l{display:flex;align-items:center;gap:12px}.brand-quick{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:10px}.brand-quick .btn{width:100%;min-height:46px}
+.brand-quick.quad{grid-template-columns:repeat(2,minmax(0,1fr))}.brand-nav{justify-content:flex-start}.mark{display:grid;place-items:center;width:40px;height:40px;border:1px solid rgba(245,193,79,.45);border-radius:13px;background:linear-gradient(145deg,rgba(245,193,79,.22),rgba(245,193,79,.04));color:var(--gold);font-weight:900}.brand strong{display:block;letter-spacing:.16em;font-size:12px}.brand span{color:var(--muted);font-size:12px}.freshness-slot{width:min(100%,calc(var(--shell) - var(--shell-pad) * 2));min-height:18px;margin:-12px auto 4px;color:var(--muted);font-size:11px;line-height:18px}.freshness-slot.not-refreshed{color:#ffd98a}.boot-skeleton{display:grid;gap:12px;margin-top:18px}.boot-skeleton i{display:block;height:12px;border-radius:99px;background:linear-gradient(90deg,#1a2940 20%,#2b3e5d 50%,#1a2940 80%);background-size:200% 100%;animation:boot-shimmer 1.2s linear infinite}.boot-skeleton i:nth-child(2){width:72%}.boot-skeleton i:nth-child(3){width:46%}@keyframes boot-shimmer{to{background-position:-200% 0}}
     .card{border:1px solid var(--line);border-radius:22px;background:linear-gradient(145deg,rgba(22,36,58,.96),rgba(13,24,41,.96));box-shadow:var(--shadow);padding:22px 20px;margin-top:14px}
     .stay-signed-in-prompt{display:flex;align-items:center;gap:14px;margin-top:14px;padding:12px 14px;border:1px solid rgba(245,193,79,.38);border-radius:15px;background:rgba(245,193,79,.08)}.stay-signed-in-copy{flex:1;min-width:0;font-size:13px;line-height:1.45}.stay-signed-in-copy b{color:var(--ink)}.stay-signed-in-copy span{color:var(--muted)}.stay-signed-in-actions{display:flex;gap:8px;flex:0 0 auto}.stay-signed-in-actions .btn{min-width:88px}
     .auth-opt{display:inline-block;margin:14px 0 10px;padding:4px 10px;border:1px solid var(--gold);border-radius:999px;color:var(--gold);font-size:11px;font-weight:850;letter-spacing:.14em;text-transform:uppercase}.auth-opt-note{margin:0 0 12px}
@@ -512,7 +513,7 @@ body.bg-modal-open{ overflow: hidden; }
 </head>
 <body>
 <main class="shell">
-  <div class="brand" id="appBrand"><div class="brand-head"><div class="brand-l"><div class="mark">E</div><div><strong>ENSPIRE</strong><span>My Journey</span></div></div><button class="btn ghost mini hidden" id="signOut" type="button">Sign out</button></div><div class="brand-quick hidden" id="quickActions"><button class="btn primary" id="ipaQuickBtn" type="button">Submit IPA</button><button class="btn secondary hidden" id="boothQuickBtn" type="button">Book Shift</button><button class="btn secondary hidden" id="resBtn" type="button">Resources</button></div><div class="row brand-nav" id="utilityNav"><button class="btn ghost mini owcbtn hidden" id="owcDashBtn" type="button">OWC dashboard ↗</button><button class="btn ghost mini owcbtn hidden" id="owcAppBtn" type="button">OWC app ↗</button><button class="btn ghost mini owcbtn hidden" id="tlWalkBtn" type="button">Team Leader walkthrough ↗</button><button class="btn ghost mini hidden" id="viewAsBtn" type="button">View as</button><button class="btn ghost mini hidden" id="teamBtn" type="button">Team</button><button class="btn ghost mini hidden" id="pipeBtn" type="button">Pipeline</button><button class="btn ghost mini hidden" id="teamPerfBtn" type="button">Team performance</button><button class="btn ghost mini hidden" id="ipoBtn" type="button">IPA overview</button><button class="btn ghost mini hidden" id="setterBtn" type="button">Setter progress</button></div></div>
+  <div class="brand" id="appBrand"><div class="brand-head"><div class="brand-l"><div class="mark">E</div><div><strong>ENSPIRE</strong><span>My Journey</span></div></div><button class="btn ghost mini hidden" id="signOut" type="button">Sign out</button></div><div class="brand-quick hidden" id="quickActions"><button class="btn primary" id="ipaQuickBtn" type="button">Submit IPA</button><button class="btn secondary hidden" id="boothQuickBtn" type="button">Book Shift</button><button class="btn secondary hidden" id="boothSynergyQuickBtn" type="button">Book Shift (Synergy)</button><button class="btn secondary hidden" id="resBtn" type="button">Resources</button></div><div class="row brand-nav" id="utilityNav"><button class="btn ghost mini owcbtn hidden" id="owcDashBtn" type="button">OWC dashboard ↗</button><button class="btn ghost mini owcbtn hidden" id="owcAppBtn" type="button">OWC app ↗</button><button class="btn ghost mini owcbtn hidden" id="tlWalkBtn" type="button">Team Leader walkthrough ↗</button><button class="btn ghost mini hidden" id="viewAsBtn" type="button">View as</button><button class="btn ghost mini hidden" id="teamBtn" type="button">Team</button><button class="btn ghost mini hidden" id="pipeBtn" type="button">Pipeline</button><button class="btn ghost mini hidden" id="teamPerfBtn" type="button">Team performance</button><button class="btn ghost mini hidden" id="ipoBtn" type="button">IPA overview</button><button class="btn ghost mini hidden" id="setterBtn" type="button">Setter progress</button></div></div>
   <div id="freshnessSlot" class="freshness-slot" role="status" aria-live="polite"><span id="freshness"></span></div>
 
   <!-- useful links: a top-level page, not another card in the already-long Journey feed -->
@@ -1408,7 +1409,7 @@ body.bg-modal-open{ overflow: hidden; }
   /* Build stamp. iPhone Home Screen apps can keep an old copy of this page for minutes after a
    * publish, so each open compares itself with version.txt (never cached) and reloads once if it is
    * behind. The stamp is also shown under the page so a screenshot says which build it was. */
-  const BUILD='2026-12-07.2';
+  const BUILD='2026-12-08.1';
   (function selfUpdate_(){
     try{
       fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():null;}).then(function(v){
@@ -1859,8 +1860,8 @@ body.bg-modal-open{ overflow: hidden; }
       applicationsAccess=bundle.applicationsAccess;
       tlWalkOwn_=bundle.tlWalkthrough===true; applyOwcButtons_(bundle.owc); ownB2b_=bundle.b2bAccess===true; setB2b_(ownB2b_);
       if(planningAccess&&planningAccess.allowed&&planningAccess.reviewOnly){ team={duties:{planning:true},me:{name:planningAccess.name,scope:'all agencies'}}; teamTab='planning'; $('login').classList.add('hidden'); showPanel('team'); $('backToJourney').classList.add('hidden'); $('signOut').classList.remove('hidden'); msg($('loginMsg'),'',''); renderTeam(); return; }
-      mentorNeedsOwn=bundle.mentorNeeds||[]; data=bundle.journey; ownData=data; actionData=bundle.actions||{items:[],pending:0}; ownActionData=actionData; viewAs=null; if(bundle.tier){ tierData=bundle.tier; tierKey='self'; } guideIndex=bundle.guideIndex||{}; $('asCard').classList.add('hidden'); $('backToJourney').classList.remove('hidden'); render(); $('login').classList.add('hidden'); if(!keepView)showPanel('journey'); $('quickActions').classList.remove('hidden'); $('signOut').classList.remove('hidden'); $('resBtn').classList.remove('hidden'); $('teamPerfBtn').classList.remove('hidden'); $('boothQuickBtn').classList.toggle('hidden',!(bundle.journey.links&&bundle.journey.links.booth)); ownPipelineTab=!!(bundle.tabs&&bundle.tabs.pipeline); ownPreviewTab=!!(bundle.tabs&&bundle.tabs.preview); ownIpoTab=!!(bundle.tabs&&bundle.tabs.ipaOverview); ownSetterTab=!!(bundle.tabs&&bundle.tabs.setterBoard); applyTabs(bundle.tabs); msg($('loginMsg'),'','');
-      warmBoothHandoff_().catch(()=>{}); ipaObKick_(); pipeObKick_();
+      mentorNeedsOwn=bundle.mentorNeeds||[]; data=bundle.journey; ownData=data; actionData=bundle.actions||{items:[],pending:0}; ownActionData=actionData; viewAs=null; if(bundle.tier){ tierData=bundle.tier; tierKey='self'; } guideIndex=bundle.guideIndex||{}; $('asCard').classList.add('hidden'); $('backToJourney').classList.remove('hidden'); render(); $('login').classList.add('hidden'); if(!keepView)showPanel('journey'); $('quickActions').classList.remove('hidden'); $('signOut').classList.remove('hidden'); $('resBtn').classList.remove('hidden'); $('teamPerfBtn').classList.remove('hidden'); $('boothQuickBtn').classList.toggle('hidden',!(bundle.journey.links&&bundle.journey.links.booth)); { const synAdm=!!(bundle.journey.links&&bundle.journey.links.boothSynergy&&bundle.journey.links.booth); $('boothSynergyQuickBtn').classList.toggle('hidden',!synAdm); $('quickActions').classList.toggle('quad',synAdm); $('boothQuickBtn').textContent=synAdm?'Book Shift (Aquila)':'Book Shift'; } ownPipelineTab=!!(bundle.tabs&&bundle.tabs.pipeline); ownPreviewTab=!!(bundle.tabs&&bundle.tabs.preview); ownIpoTab=!!(bundle.tabs&&bundle.tabs.ipaOverview); ownSetterTab=!!(bundle.tabs&&bundle.tabs.setterBoard); applyTabs(bundle.tabs); msg($('loginMsg'),'','');
+      warmBoothHandoff_().catch(()=>{}); warmSynergyAdminHandoff_().catch(()=>{}); ipaObKick_(); pipeObKick_();
       if(!fromCache){ warmResourceList_(); ensureNoExpiry_(); refreshStaySignedInPrompt_(); loadTeam(); if(deepOpen_()==='ipaPerformance')openIpaPerformance_(); }
   }
   async function load(options){
@@ -3626,6 +3627,7 @@ function titleHtml(it){ if(guideIndex[it.id])return '<a href="#" data-guide="'+e
   };
   $('ipaQuickBtn').onclick=()=>openIpaPerformance_();
   $('boothQuickBtn').onclick=()=>{ track_('quick:booth'); openBooth_(); };
+  $('boothSynergyQuickBtn').onclick=()=>{ track_('quick:booth-synergy'); openBoothSynergy_(); };
   $('ipaBack').onclick=()=>showPanel('journey');$('ipaRefresh').onclick=loadIpaPerformance_;$('ipaReportRefresh').onclick=loadIpaReport_;$('ipaCancel').onclick=()=>{resetIpaPerformanceForm_();msg($('ipaMsg'),'','');};
   /* IPA_OUTBOX_BEGIN
    * Instant save with background sync (Li Wei, 3 Dec 2026). Tapping Save writes the entry to an outbox in THIS phone's
@@ -4471,6 +4473,37 @@ function titleHtml(it){ if(guideIndex[it.id])return '<a href="#" data-guide="'+e
     // wire buttons
     document.querySelectorAll('[data-toggle]:not(#questPanel [data-toggle])').forEach(h=>h.onclick=()=>$(h.dataset.toggle).classList.toggle('hidden'));   /* quest folds are wired by renderQuestTabs; re-binding them here broke IQ Steps (15 Oct 2026) */
     document.querySelectorAll('[data-step]').forEach(b=>b.onclick=()=>openModal(b.dataset.step,b.dataset.mode));
+  }
+
+  /* HQ admins only: second Book Shift button into the Synergy booth app (8 Dec 2026). Same signed handoff as a Synergy person; the server (jAssertDestinationAllowed_) is the lock. */
+  let synAdminPrefetch_=null,synAdminPrefetchedAt_=0;
+  function warmSynergyAdminHandoff_(){
+    if(!token||viewAs||!(ownData&&ownData.links&&ownData.links.boothSynergy))return Promise.resolve(null);
+    if(synAdminPrefetch_&&Date.now()-synAdminPrefetchedAt_<90000)return synAdminPrefetch_;
+    synAdminPrefetchedAt_=Date.now();
+    synAdminPrefetch_=run('issueBoothSynergyHandoff',token).catch(e=>{ synAdminPrefetch_=null;synAdminPrefetchedAt_=0;throw e; });
+    return synAdminPrefetch_;
+  }
+  async function openBoothSynergy_(){
+    const base='https://enspire-sg.github.io/myjourney/booth-synergy/';
+    if(viewAs){ window.open(base,'_blank','noopener'); return; }   /* preview: never hand off as the previewed person */
+    const personId=String(ownData&&ownData.person&&ownData.person.id||data&&data.person&&data.person.id||'');
+    const btn=$('boothSynergyQuickBtn');
+    if(btn.disabled)return;
+    const oldLabel=btn.textContent, oldWidth=btn.style.width;
+    btn.style.width=Math.ceil(btn.getBoundingClientRect().width)+'px';
+    btn.disabled=true;
+    btn.textContent='Opening…';
+    try{
+      const result=await warmSynergyAdminHandoff_();
+      window.location.assign(base+'#handoff='+encodeURIComponent(result.assertion)+'&person='+encodeURIComponent(personId));
+    }catch(e){
+      btn.disabled=false;
+      btn.textContent=oldLabel||'Book Shift (Synergy)';
+      btn.style.width=oldWidth;
+      if(isSessionExpiredError_(e)){ expiredToLogin_(); return; }
+      $('freshness').textContent=(e&&e.message||'Could not open Synergy Booth Shifts.')+' Tap Book Shift (Synergy) to try again.';
+    }
   }
 
   let boothHandoffPrefetch_=null,boothHandoffPrefetchedAt_=0;
