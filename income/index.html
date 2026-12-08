@@ -76,6 +76,9 @@
   .gans small { display:block; font-size:12px; font-weight:400; color:#333; margin-top:4px; }
   .gtab input.pvin { width:100%; box-sizing:border-box; min-height:36px; border:1px solid #cfd6e4; border-radius:8px; text-align:right; font-size:13px; padding:2px 4px; background:#fff; color:#1f4fb0; font-weight:700; } .gtab input.pvin::placeholder { color:#999; font-weight:400; font-size:11px; }
   .gtab td.blue { background:#e3edff; color:#1f4fb0; font-weight:700; } .gtab tr.pvrow td { font-size:14px; }
+  .pvabar { height:12px; background:var(--band); border-radius:999px; position:relative; margin:14px 0 26px; } .pvabar i { display:block; height:100%; background:var(--navy); border-radius:999px; }
+  .pvabar b { position:absolute; top:-4px; width:2px; height:20px; background:#999; } .pvabar span { position:absolute; top:18px; font-size:10px; color:var(--grey); transform:translateX(-50%); white-space:nowrap; }
+  .pvapill { display:inline-block; border-radius:999px; padding:3px 10px; font-size:12px; font-weight:700; } .pvapill.ahead, .pvapill.done { background:#e2efda; color:#2b5a1e; } .pvapill.behind { background:#fce8d5; color:#7a3e00; }
   .usebtn { width:100%; min-height:52px; background:#1f3b6e; color:#fff; border:0; border-radius:12px; font-size:16px; font-weight:700; margin-top:6px; } .usebtn small { display:block; font-size:11px; font-weight:400; opacity:.9; } .usebtn:disabled { opacity:.6; }
   .usemsg { min-height:34px; font-size:13px; font-weight:700; color:#2b5a1e; margin:4px 0; }
   .saved { font-weight:700; color:#2b5a1e; display:inline-block; min-width:70px; }
@@ -354,6 +357,19 @@ function planGoalPV(o, gm, goal) {
   }
   return { ok: !!best, elig: elig, best: best };
 }
+/* PLAN VS ACTUAL (8 Dec 2026): saved PV plan for the current month against PV submitted so far.
+   o: { ym, planned, sub, day (1-based), dim (days in month) }. Returns null when there is no plan. Pace = plan spread evenly over the month. */
+function planVsActual(o) {
+  var planned = Math.round(moneyNum(o.planned)), sub = Math.round(moneyNum(o.sub));
+  if (!(planned > 0) || !(o.dim > 0)) return null;
+  var day = Math.min(Math.max(o.day, 1), o.dim), q4 = o.ym >= 202610 && o.ym <= 202702;
+  var expected = Math.round(planned * day / o.dim / 10) * 10, left = Math.max(0, planned - sub), daysLeft = o.dim - day + 1;
+  var marks = q4 ? [[4000, 'Gold 4,000'], [6000, 'Gold+ 6,000']] : [[6000, 'Gold+ 6,000']];
+  var scale = Math.max(planned, sub, marks[marks.length - 1][0]);
+  var state = sub >= planned ? 'done' : sub >= expected ? 'ahead' : 'behind';
+  return { planned: planned, sub: sub, left: left, expected: expected, state: state, perDay: left > 0 ? Math.ceil(left / daysLeft / 10) * 10 : 0,
+    scale: scale, pct: Math.min(100, Math.round(sub / scale * 100)), marks: marks.map(function (m) { return { at: m[0], label: m[1], pos: Math.round(m[0] / scale * 100) }; }) };
+}
 // GOAL-END
 function renderIncome(d) {
   var i = S.sel, r = d.rows, mo = d.months[i], fin = mo.state === 'final';
@@ -370,6 +386,19 @@ function renderIncome(d) {
   var ns = nextStep({ state: mo.state, ym: mo.ym || 0, pv: r.subPay[i], ent: d.ent, nextQtr: d.months[i + 1] ? r.subQtr[i + 1] : null, nextLabel: d.months[i + 1] ? d.months[i + 1].label : '' });
   if (ns) h += '<div class="card next"><h2>Next step<small>' + esc(mo.label) + '</small></h2><div class="big">' +
        (ns.top ? esc(ns.head) : '<b>' + esc(ns.gap.toLocaleString('en-US')) + ' PV</b> to go') + '</div><div class="bar"><i style="width:' + ns.pct + '%"></i></div><div class="why">' + esc(ns.why) + '</div></div>';
+  if (mo.state === 'current' && d.plan && d.plan.pv) {
+    var nowD = new Date(), pva = planVsActual({ ym: mo.ym || 0, planned: d.plan.pv[i], sub: r.subPay[i], day: nowD.getDate(), dim: new Date(nowD.getFullYear(), nowD.getMonth() + 1, 0).getDate() });
+    if (pva) {
+      var pvaTxt = pva.state === 'done' ? 'You have reached your planned ' + pva.planned.toLocaleString('en-US') + ' PV.'
+        : 'By today you planned about ' + pva.expected.toLocaleString('en-US') + '. You are at ' + pva.sub.toLocaleString('en-US') + ', so you are ' + (pva.state === 'ahead' ? 'ahead' : 'behind') + '. About ' + pva.perDay.toLocaleString('en-US') + ' PV a day gets you to ' + pva.planned.toLocaleString('en-US') + '.';
+      h += '<div class="card pva"><h2>My PV plan<small>' + esc(mo.label) + '</small></h2><div class="tiles">' +
+        '<div class="tile"><div class="v">' + pva.planned.toLocaleString('en-US') + '</div><div class="l">Planned</div></div>' +
+        '<div class="tile"><div class="v">' + pva.sub.toLocaleString('en-US') + '</div><div class="l">Submitted</div></div>' +
+        '<div class="tile"><div class="v">' + pva.left.toLocaleString('en-US') + '</div><div class="l">Still to go</div></div></div>' +
+        '<div class="pvabar"><i style="width:' + pva.pct + '%"></i>' + pva.marks.map(function (m) { return '<b style="left:' + m.pos + '%"></b><span style="left:' + Math.min(m.pos, 90) + '%">' + esc(m.label) + '</span>'; }).join('') + '</div>' +
+        '<span class="pvapill ' + pva.state + '">' + (pva.state === 'done' ? 'Plan reached' : pva.state === 'ahead' ? 'Ahead of pace' : 'Behind pace') + '</span><div class="why">' + esc(pvaTxt) + '</div></div>';
+    }
+  }
   if (!fin) {
     h += goalCard(d, r);
   }
