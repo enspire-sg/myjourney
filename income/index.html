@@ -76,6 +76,7 @@
   .gans small { display:block; font-size:12px; font-weight:400; color:#333; margin-top:4px; }
   .gtab input.pvin { width:100%; box-sizing:border-box; min-height:36px; border:1px solid #cfd6e4; border-radius:8px; text-align:right; font-size:13px; padding:2px 4px; background:#fff; color:#1f4fb0; font-weight:700; } .gtab input.pvin::placeholder { color:#999; font-weight:400; font-size:11px; }
   .gtab td.blue { background:#e3edff; color:#1f4fb0; font-weight:700; } .gtab tr.pvrow td { font-size:14px; }
+  .goalline { display:flex; justify-content:space-between; align-items:center; background:#e8eef7; border-color:#9fb4d8; color:var(--navy); font-weight:600; font-size:14px; cursor:pointer; min-height:44px; } .goalline b { white-space:nowrap; margin-left:8px; }
   .pvabar { height:12px; background:var(--band); border-radius:999px; position:relative; margin:14px 0 26px; } .pvabar i { display:block; height:100%; background:var(--navy); border-radius:999px; }
   .pvabar b { position:absolute; top:-4px; width:2px; height:20px; background:#999; } .pvabar span { position:absolute; top:18px; font-size:10px; color:var(--grey); transform:translateX(-50%); white-space:nowrap; }
   .pvapill { display:inline-block; border-radius:999px; padding:3px 10px; font-size:12px; font-weight:700; } .pvapill.ahead, .pvapill.done { background:#e2efda; color:#2b5a1e; } .pvapill.behind { background:#fce8d5; color:#7a3e00; }
@@ -115,6 +116,7 @@
 <main id="main"><div class="empty">Loading…</div></main>
 <nav>
   <button id="tabIncome" class="on">My income</button>
+  <button id="tabGoal">My goal</button>
   <button id="tabRules">How you get paid</button>
 </nav>
 <script>
@@ -197,9 +199,11 @@ function render() {
     return '<button class="' + (i === S.sel ? 'sel ' : '') + mo.state + '" data-i="' + i + '">' + esc(mo.label) + (mo.state === 'final' ? ' ✓' : '') + '</button>';
   }).join('');
   Array.prototype.forEach.call(m.querySelectorAll('button'), function (b) { b.onclick = function () { S.sel = +b.dataset.i; render(); }; });
-  $('tabIncome').className = S.tab === 'income' ? 'on' : ''; $('tabRules').className = S.tab === 'rules' ? 'on' : '';
-  $('main').innerHTML = S.tab === 'income' ? renderIncome(d) : renderRules(d);
+  $('tabIncome').className = S.tab === 'income' ? 'on' : ''; $('tabGoal').className = S.tab === 'goal' ? 'on' : ''; $('tabRules').className = S.tab === 'rules' ? 'on' : '';
+  $('main').innerHTML = S.tab === 'income' ? renderIncome(d) : S.tab === 'goal' ? renderGoalTab(d) : renderRules(d);
   if (S.tab === 'income') wireInputs();
+  if (S.tab === 'goal') wireGoal();
+  var gl = $('goalLine'); if (gl) { gl.onclick = function () { S.tab = 'goal'; render(); window.scrollTo(0, 0); }; gl.onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') gl.onclick(); }; }
 }
 
 // NEXTSTEP-BEGIN (pure; tested by tests/nextstep.test.js, which extracts this block)
@@ -371,6 +375,28 @@ function planVsActual(o) {
     scale: scale, pct: Math.min(100, Math.round(sub / scale * 100)), marks: marks.map(function (m) { return { at: m[0], label: m[1], pos: Math.round(m[0] / scale * 100) }; }) };
 }
 // GOAL-END
+function pvaCard(d, r, i, mo) {
+  var h = '';
+  if (mo.state === 'current' && d.plan && d.plan.pv) {
+    var nowD = new Date(), pva = planVsActual({ ym: mo.ym || 0, planned: d.plan.pv[i], sub: r.subPay[i], day: nowD.getDate(), dim: new Date(nowD.getFullYear(), nowD.getMonth() + 1, 0).getDate() });
+    if (pva) {
+      var pvaTxt = pva.state === 'done' ? 'You have reached your planned ' + pva.planned.toLocaleString('en-US') + ' PV.'
+        : 'By today you planned about ' + pva.expected.toLocaleString('en-US') + '. You are at ' + pva.sub.toLocaleString('en-US') + ', so you are ' + (pva.state === 'ahead' ? 'ahead' : 'behind') + '. About ' + pva.perDay.toLocaleString('en-US') + ' PV a day gets you to ' + pva.planned.toLocaleString('en-US') + '.';
+      h += '<div class="card pva"><h2>My PV plan<small>' + esc(mo.label) + '</small></h2><div class="tiles">' +
+        '<div class="tile"><div class="v">' + pva.planned.toLocaleString('en-US') + '</div><div class="l">Planned</div></div>' +
+        '<div class="tile"><div class="v">' + pva.sub.toLocaleString('en-US') + '</div><div class="l">Submitted</div></div>' +
+        '<div class="tile"><div class="v">' + pva.left.toLocaleString('en-US') + '</div><div class="l">Still to go</div></div></div>' +
+        '<div class="pvabar"><i style="width:' + pva.pct + '%"></i>' + pva.marks.map(function (m) { return '<b style="left:' + m.pos + '%"></b><span style="left:' + Math.min(m.pos, 90) + '%">' + esc(m.label) + '</span>'; }).join('') + '</div>' +
+        '<span class="pvapill ' + pva.state + '">' + (pva.state === 'done' ? 'Plan reached' : pva.state === 'ahead' ? 'Ahead of pace' : 'Behind pace') + '</span><div class="why">' + esc(pvaTxt) + '</div></div>';
+    }
+  }
+  return h;
+}
+function renderGoalTab(d) {
+  var r = d.rows, mo = d.months[S.sel], fin = mo.state === 'final';
+  var h = pvaCard(d, r, S.sel, mo) + goalCard(d, r);
+  return goalState(d).gms.length ? h : '<div class="card"><h2>My goal</h2><div class="why">All months shown are finished, so there is nothing to plan.</div></div>';
+}
 function renderIncome(d) {
   var i = S.sel, r = d.rows, mo = d.months[i], fin = mo.state === 'final';
   var row = function (k, v, cls, note) { return '<div class="row ' + (cls || '') + '"><div class="k">' + esc(k) + (note ? '<small>' + esc(note) + '</small>' : '') + '</div><div class="v' + (v === '–' || v === '' ? ' dim' : '') + '">' + esc(v) + '</div></div>'; };
@@ -386,21 +412,9 @@ function renderIncome(d) {
   var ns = nextStep({ state: mo.state, ym: mo.ym || 0, pv: r.subPay[i], ent: d.ent, nextQtr: d.months[i + 1] ? r.subQtr[i + 1] : null, nextLabel: d.months[i + 1] ? d.months[i + 1].label : '' });
   if (ns) h += '<div class="card next"><h2>Next step<small>' + esc(mo.label) + '</small></h2><div class="big">' +
        (ns.top ? esc(ns.head) : '<b>' + esc(ns.gap.toLocaleString('en-US')) + ' PV</b> to go') + '</div><div class="bar"><i style="width:' + ns.pct + '%"></i></div><div class="why">' + esc(ns.why) + '</div></div>';
-  if (mo.state === 'current' && d.plan && d.plan.pv) {
-    var nowD = new Date(), pva = planVsActual({ ym: mo.ym || 0, planned: d.plan.pv[i], sub: r.subPay[i], day: nowD.getDate(), dim: new Date(nowD.getFullYear(), nowD.getMonth() + 1, 0).getDate() });
-    if (pva) {
-      var pvaTxt = pva.state === 'done' ? 'You have reached your planned ' + pva.planned.toLocaleString('en-US') + ' PV.'
-        : 'By today you planned about ' + pva.expected.toLocaleString('en-US') + '. You are at ' + pva.sub.toLocaleString('en-US') + ', so you are ' + (pva.state === 'ahead' ? 'ahead' : 'behind') + '. About ' + pva.perDay.toLocaleString('en-US') + ' PV a day gets you to ' + pva.planned.toLocaleString('en-US') + '.';
-      h += '<div class="card pva"><h2>My PV plan<small>' + esc(mo.label) + '</small></h2><div class="tiles">' +
-        '<div class="tile"><div class="v">' + pva.planned.toLocaleString('en-US') + '</div><div class="l">Planned</div></div>' +
-        '<div class="tile"><div class="v">' + pva.sub.toLocaleString('en-US') + '</div><div class="l">Submitted</div></div>' +
-        '<div class="tile"><div class="v">' + pva.left.toLocaleString('en-US') + '</div><div class="l">Still to go</div></div></div>' +
-        '<div class="pvabar"><i style="width:' + pva.pct + '%"></i>' + pva.marks.map(function (m) { return '<b style="left:' + m.pos + '%"></b><span style="left:' + Math.min(m.pos, 90) + '%">' + esc(m.label) + '</span>'; }).join('') + '</div>' +
-        '<span class="pvapill ' + pva.state + '">' + (pva.state === 'done' ? 'Plan reached' : pva.state === 'ahead' ? 'Ahead of pace' : 'Behind pace') + '</span><div class="why">' + esc(pvaTxt) + '</div></div>';
-    }
-  }
-  if (!fin) {
-    h += goalCard(d, r);
+  if (!fin && goalState(d).gms.length) {
+    var gst = goalState(d);
+    h += '<div class="card goalline" id="goalLine" role="button" tabindex="0"><span>🎯 My goal: $' + esc(gst.amt) + ' in my bank by ' + esc(d.months[gst.gm].label) + '</span><b>Plan it ›</b></div>';
   }
   // The "Rising Star weeks (optional)" card was removed 7 Dec 2026 (Li Wei). The sheet works the weeks out from the PV plan.
   // what you receive: how you earn it -> where it goes -> on top from Enspire. No minus signs: CPF is the person's money.
@@ -586,6 +600,7 @@ function renderRules(d) {
   return h + '</div>';
 }
 $('tabIncome').onclick = function () { S.tab = 'income'; render(); };
+$('tabGoal').onclick = function () { S.tab = 'goal'; render(); };
 $('tabRules').onclick = function () { S.tab = 'rules'; render(); };
 boot();
 </script>
