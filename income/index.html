@@ -154,13 +154,48 @@ function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function 
 
 // Sign-in: My Journey opens this page with a signed pass in the #fragment; redeem it once, keep only the opaque token (tab memory + sessionStorage).
 var TOKEN_KEY = 'incomeToken';
+// Renewal (8 Dec 2026): a My Income session lasts 2 hours. When it ends, ask My Journey (same website, same sign-in) for a fresh
+// pass and redeem it, so My Income lasts as long as the My Journey sign-in. No new long-lived key. Needs the My Journey token that this
+// browser already holds; without it the person sees an "Open My Journey" button instead.
+var JOURNEY_API = 'https://script.google.com/macros/s/AKfycbw7iDdgoP_JdGq_lchaQiH2iLk7tGi2XeADYKTkRaZ3hX97LxYoFp9a33Rd5oyiwFPNvg/exec?api=1';
+var renewing = null;
+function isEnded(e) { return /session has ended|session expired/i.test(String((e && e.message) || e || '')); }
+function renewSession() {
+  if (renewing) return renewing;
+  var jt = ''; try { jt = localStorage.getItem('journey.token') || ''; } catch (e) {}
+  if (!jt) return Promise.reject(new Error('Your session has ended. Open My Income from My Journey again.'));
+  renewing = fetch(JOURNEY_API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: 'issueIncomeHandoff', args: [jt] }), redirect: 'follow', credentials: 'omit' })
+    .then(function (resp) { return resp.text(); })
+    .then(function (text) {
+      var pl; try { pl = JSON.parse(text); } catch (e) { pl = null; }
+      if (!pl || pl.ok !== true || !pl.result || !pl.result.assertion) throw new Error('Your session has ended. Open My Income from My Journey again.');
+      return call('redeemIncomeHandoff', pl.result.assertion);
+    })
+    .then(function (r) { S.token = r.token; try { sessionStorage.setItem(TOKEN_KEY, r.token); } catch (e) {} renewing = null; return r; },
+          function (e) { renewing = null; throw e; });
+  return renewing;
+}
+// call() that renews an ended session once and retries. args[0] is the income token for loadMine / savePlan.
+function callR(fn) {
+  var args = Array.prototype.slice.call(arguments, 1);
+  return call.apply(null, [fn].concat(args)).catch(function (e) {
+    if (!isEnded(e)) throw e;
+    return renewSession().then(function () { args[0] = S.token; return call.apply(null, [fn].concat(args)); });
+  });
+}
+function showEnded() {
+  busy(false); S.token = ''; try { sessionStorage.removeItem(TOKEN_KEY); } catch (x) {}
+  $('main').innerHTML = '<div class="card"><div class="err" style="margin:0 0 10px">Your session ended. Open My Income again from My Journey.</div>' +
+    '<a class="usebtn" style="display:block;text-align:center;text-decoration:none;line-height:52px" href="https://enspire-sg.github.io/myjourney/" target="_top" rel="noopener">Open My Journey ›</a></div>';
+  $('months').innerHTML = '';
+}
 function boot() {
   var saved = ''; try { saved = sessionStorage.getItem(TOKEN_KEY) || ''; } catch (e) {}
   var p;
   // An old form-POST link re-sent after a reload carries a used pass; fall back to the token we already hold, and ONLY for that error.
   if (SSO) { p = call('redeemIncomeHandoff', SSO).catch(function (e) { if (saved && /already been used/.test(String((e && e.message) || e))) return call('resumeIncome', saved); throw e; }); }
-  else if (saved) { p = call('resumeIncome', saved); }
-  else { $('main').innerHTML = '<div class="empty">Open My Income from My Journey.</div>'; return; }
+  else if (saved) { p = call('resumeIncome', saved).catch(function (e) { if (isEnded(e)) return renewSession(); throw e; }); }
+  else { p = renewSession(); }
   busy(true);
   p.then(function (r) {
     busy(false);
@@ -184,13 +219,14 @@ function boot() {
     busy(false);
     try { sessionStorage.removeItem(TOKEN_KEY); } catch (x) {}
     S.token = '';
+    if (isEnded(e)) { showEnded(); return; }
     showErr(e);
   });
 }
 function showPick() { $('main').innerHTML = '<div class="empty">Choose a person above to see their income.</div>'; $('months').innerHTML = ''; }
 function load(key) {
   S.id = key; busy(true);
-  call('loadMine', S.token, key).then(function (d) { busy(false); S.data = d; if (S.people.length === 1) $('who').textContent = d.name; render(); }).catch(showErr);
+  callR('loadMine', S.token, key).then(function (d) { busy(false); S.data = d; if (S.people.length === 1) $('who').textContent = d.name; render(); }).catch(function (e) { if (isEnded(e)) showEnded(); else showErr(e); });
 }
 function showErr(e) { busy(false); $('main').insertAdjacentHTML('afterbegin', '<div class="err">' + esc(e && e.message ? e.message : e) + '</div>'); }
 
@@ -554,7 +590,7 @@ function wireGoal() {
     if (ub) ub.onclick = function () {
       ub.disabled = true; var msg = $('useMsg'); msg.textContent = 'Saving…';
       var chain = Promise.resolve(), done = 0, last2 = null;
-      saveKs.forEach(function (k) { chain = chain.then(function () { return call('savePlan', S.token, S.id, 'pv', k, moneyNum(pv[k])); }).then(function (nd) { done++; last2 = nd; }); });
+      saveKs.forEach(function (k) { chain = chain.then(function () { return callR('savePlan', S.token, S.id, 'pv', k, moneyNum(pv[k])); }).then(function (nd) { done++; last2 = nd; }); });
       chain.then(function () { S.data = last2; S.edit[S.id] = {}; S.goalMsg = 'Saved ✓ PV plan: ' + saveKs.map(function (k) { return monShort(d.months[k]) + ' ' + moneyNum(pv[k]).toLocaleString('en-US'); }).join(', '); render(); })
         .catch(function (e) { ub.disabled = false; msg.textContent = 'Not saved' + (done ? ' (' + done + ' of ' + saveKs.length + ' months were saved)' : '') + ': ' + String((e && e.message) || e) + ' Tap again to retry.'; });
     };
@@ -573,7 +609,7 @@ function wireInputs() {
   var save = function (field, col, value) {
     busy(true); S.saved = false;
     var sv = $('saved'); if (sv) sv.textContent = 'Saving…';
-    call('savePlan', S.token, S.id, field, col, value).then(function (nd) {
+    callR('savePlan', S.token, S.id, field, col, value).then(function (nd) {
       busy(false); S.data = nd; S.saved = true; S.planOpen = true; render();
       setTimeout(function () { S.saved = false; var e = $('saved'); if (e) e.textContent = ''; }, 3000);
     }).catch(function (e) { S.saved = false; var sv2 = $('saved'); if (sv2) sv2.textContent = ''; showErr(e); });
