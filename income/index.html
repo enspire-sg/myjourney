@@ -385,15 +385,24 @@ function planGoalPV(o, gm, goal) {
   first = Math.max(1, cur < 0 ? 1 : cur); o = Object.assign({}, o, { cur: cur });
   var elig = []; for (var j = first; j <= gm - 2; j++) elig.push(j);
   var best = null;
-  var base = function (L, lift) { var pv = (o.base || []).slice(); elig.forEach(function (j, n) { var v = L; if (n === 0 && lift) v = Math.max(L, lift); if (j === cur) v = Math.max(v, o.cursub || 0); pv[j] = v; }); return pv; };
+  /* The last two months before the goal month (gm-1, gm) pay no commission by then, but PV in them still earns Gold in
+     that month and sets the tier of the next payout. Each of them may carry 0, 4,000 or 6,000 PV (the Gold steps); the plan
+     with the lowest monthly level wins, and among those the one with the least PV in total. With 0 in both it is the old plan. */
+  var extra = []; for (var z = Math.max(first, gm - 1); z <= gm; z++) if (elig.indexOf(z) < 0) extra.push(z);
+  var STEPS = [0, 4000, 6000];
+  var combos = [[]]; extra.forEach(function () { var nx = []; combos.forEach(function (c) { STEPS.forEach(function (st) { nx.push(c.concat([st])); }); }); combos = nx; });
+  var base = function (L, lift, combo) { var pv = (o.base || []).slice(); elig.forEach(function (j, n) { var v = L; if (n === 0 && lift) v = Math.max(L, lift); if (j === cur) v = Math.max(v, o.cursub || 0); pv[j] = v; });
+    extra.forEach(function (j, n) { var v = combo[n] || 0; if (j === cur) v = Math.max(v, o.cursub || 0); pv[j] = v; }); return pv; };
   if (!elig.length) return { ok: false, elig: elig, best: null };
   for (var L = 0; L <= 30000; L += 500) {
     [0, 4000, 6000, 10000].forEach(function (lift) {
-      var pv = base(L, lift), x = planTable(Object.assign({}, o, { pv: pv }), [gm])[0];
-      if (x.bank >= goal) {
-        var tot = elig.reduce(function (a, j) { return a + pv[j]; }, 0);
-        if (!best || tot < best.total) best = { total: tot, pv: pv, level: L, lift: lift };
-      }
+      combos.forEach(function (combo) {
+        var pv = base(L, lift, combo), x = planTable(Object.assign({}, o, { pv: pv }), [gm])[0];
+        if (x.bank >= goal) {
+          var tot = elig.concat(extra).reduce(function (a2, j) { return a2 + pv[j]; }, 0);
+          if (!best || tot < best.total) best = { total: tot, pv: pv, level: L, lift: lift, extra: extra.filter(function (j, n) { return combo[n] > 0; }) };
+        }
+      });
     });
     if (best) break;
   }
@@ -527,7 +536,7 @@ function wireGoal() {
     var idx = gs.gms.filter(function (k) { return k <= gm; }).slice(-5);
     $('pills').innerHTML = dropChoices(gs.a).map(function (c) {
       var pl = amt > 0 ? planGoalPV(base(c.v), gm, amt) : null, need = '';
-      if (pl && pl.ok) need = 'needs ' + pl.best.level.toLocaleString('en-US'); else if (pl) need = 'not possible';
+      if (pl && pl.ok) need = pl.best.level.toLocaleString('en-US') + ' a month<br>' + Math.round(pl.best.total).toLocaleString('en-US') + ' PV in total'; else if (pl) need = 'not possible';
       var on = Math.abs(c.v - gs.dv) < 1e-9, tag = Math.abs(c.v - gs.a) < 1e-9 ? 'your setting' : (c.pct === 10 ? 'best case' : '');
       return '<button type="button" class="pill' + (on ? ' on' : '') + '" data-v="' + c.v + '">' + c.pct + '%<small>' + (need || tag) + '</small></button>';
     }).join('');
@@ -553,7 +562,8 @@ function wireGoal() {
       savedNote = 'Your saved plan reaches ' + money(yours.bank) + ' in ' + monShort(d.months[gm]) + ': ' + money(amt - yours.bank) + ' short.';
       sub = 'From ' + monShort(d.months[first]) + (pl.elig.length > 1 ? ' to ' + monShort(d.months[pl.elig[pl.elig.length - 1]]) : '') + ', about ' + weeks(lv).toLocaleString('en-US') + ' PV a week' +
         (pl.best.lift ? ' (lift ' + monShort(d.months[first]) + ' to ' + pl.best.lift.toLocaleString('en-US') + ' PV: it raises your tier or earns a bonus)' : '') +
-        '. PV after ' + monShort(d.months[pl.elig[pl.elig.length - 1]]) + ' is paid too late to help ' + monShort(d.months[gm]) + '.';
+        (pl.best.extra.length ? '. Also submit ' + pl.best.extra.map(function (k) { return pl.best.pv[k].toLocaleString('en-US') + ' in ' + monShort(d.months[k]); }).join(' and ') + ': it adds no commission by ' + monShort(d.months[gm]) + ', but it earns Gold that month and sets your tier.'
+          : '. PV after ' + monShort(d.months[pl.elig[pl.elig.length - 1]]) + ' is paid too late to help ' + monShort(d.months[gm]) + '.');
     } else {
       var ear = null;
       gs.gms.forEach(function (k) { if (ear === null && k > gm) { var q = planGoalPV(o, k, amt); if (q.ok) ear = { k: k, q: q }; } });
@@ -566,19 +576,19 @@ function wireGoal() {
     var sec = function (t) { return '<tr class="hd"><td colspan="' + (cols.length + 1) + '">' + t + '</td></tr>'; };
     var canEdit = function (k) { return k >= Math.max(1, cur); };
     var pvRow = '<tr class="pvrow"><td>PV to submit<small>' + (canUse ? 'my plan, made for me' : (edited ? 'your own numbers' : 'your plan now')) + ' · tap to change</small></td>' + cols.map(function (c) {
-      var helps = planned ? planned.elig.indexOf(c.i) >= 0 : false;
+      var helps = planned ? (planned.elig.indexOf(c.i) >= 0 || planned.best.extra.indexOf(c.i) >= 0) : false;
       if (!canEdit(c.i)) return '<td>–</td>';
       var late = planned && !helps && c.i > gm - 2;
       return '<td class="' + (helps ? 'blue' : '') + '"><input class="pvin" data-k="' + c.i + '" type="text" inputmode="numeric" autocomplete="off" value="' + (late ? '' : (c.pv ? c.pv : '')) + '" placeholder="' + (late ? 'too late' : '0') + '"></td>'; }).join('') + '</tr>';
     var savedPv = function (k) { return moneyNum(d.plan.pv[k]); }, differs = false;
-    cols.forEach(function (c) { if (canEdit(c.i) && !(planned && !(planned.elig.indexOf(c.i) >= 0) && c.i > gm - 2) && Math.round(moneyNum(c.pv)) !== Math.round(savedPv(c.i))) differs = true; });
+    cols.forEach(function (c) { if (canEdit(c.i) && !(planned && !(planned.elig.indexOf(c.i) >= 0 || planned.best.extra.indexOf(c.i) >= 0) && c.i > gm - 2) && Math.round(moneyNum(c.pv)) !== Math.round(savedPv(c.i))) differs = true; });
     var savedRow = differs ? '<tr class="savedrow"><td>Saved plan<small>what is saved now</small></td>' + cols.map(function (c) { return canEdit(c.i) ? '<td>' + (savedPv(c.i) ? savedPv(c.i).toLocaleString('en-US') : '–') + '</td>' : '<td>–</td>'; }).join('') + '</tr>' : '';
     $('goal_tab').innerHTML = '<table><tr><th></th>' + idx.map(function (k) { return '<th>' + esc(monShort(d.months[k])) + '</th>'; }).join('') + '</tr>' + savedRow + pvRow +
       sec('HOW YOU EARN IT') + row('Basic pay', '', 'basic') + row('Bonuses', '', 'bon') +
       row('Finished, not paid out yet', 'learners you have now', 'done') + row('Still in class', 'learners you have now', 'prog', true) +
       row('From PV you plan to submit', 'new learners', 'planc', true) + row('Gross pay', '', 'gross', false, 'tot') +
       sec('WHERE IT GOES') + row('In your bank', '', 'bank', true, 'bank') + row('Into your CPF and fund', '', 'ded', true, 'cpf') + '</table>';
-    var saveKs = canUse ? planned.elig.slice() : (edited && pl && pl.ok ? pl.elig.concat(Object.keys(S.edit[S.id]).map(Number)).filter(function (k, n, arr) { return arr.indexOf(k) === n; }).sort(function (x, y) { return x - y; }) : Object.keys(S.edit[S.id] || {}).map(Number));
+    var saveKs = canUse ? planned.elig.concat(planned.best.extra) : (edited && pl && pl.ok ? pl.elig.concat(pl.best.extra, Object.keys(S.edit[S.id]).map(Number)).filter(function (k, n, arr) { return arr.indexOf(k) === n; }).sort(function (x, y) { return x - y; }) : Object.keys(S.edit[S.id] || {}).map(Number));
     saveKs = saveKs.filter(function (k) { return Math.round(moneyNum(pv[k])) !== Math.round(savedPv(k)); });
     var btn = saveKs.length && amt >= 0 ? '<button type="button" class="usebtn" id="usePlan">' + 'Save this PV plan' + '<small>saves ' + saveKs.map(function (k) { return monShort(d.months[k]) + ' ' + moneyNum(pv[k]).toLocaleString('en-US'); }).join(' · ') + ' to your PV plan</small></button><div class="usemsg" id="useMsg"></div>' : '<div class="usemsg" id="useMsg"></div>';
     $('goal_out').innerHTML = '<div class="gans ' + (pl && !pl.ok && yours.bank < amt ? 'no' : (amt > 0 ? 'yes' : '')) + '">' + esc(head) + '<small>' + esc(sub) + '</small></div>' + (savedNote ? '<div class="savednote">' + esc(savedNote) + '</div>' : '') + btn +
