@@ -237,6 +237,7 @@ function render() {
     return '<button class="' + (i === S.sel ? 'sel ' : '') + mo.state + '" data-i="' + i + '">' + esc(mo.label) + (mo.state === 'final' ? ' ✓' : '') + '</button>';
   }).join('');
   Array.prototype.forEach.call(m.querySelectorAll('button'), function (b) { b.onclick = function () { S.sel = +b.dataset.i; render(); }; });
+  m.style.display = S.tab === 'income' ? '' : 'none'; /* month chips only belong on the My income tab */
   $('tabIncome').className = S.tab === 'income' ? 'on' : ''; $('tabGoal').className = S.tab === 'goal' ? 'on' : ''; $('tabRules').className = S.tab === 'rules' ? 'on' : '';
   $('main').innerHTML = S.tab === 'income' ? renderIncome(d) : S.tab === 'goal' ? renderGoalTab(d) : renderRules(d);
   if (S.tab === 'income') wireInputs();
