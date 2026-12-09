@@ -423,6 +423,34 @@ function planVsActual(o) {
   return { planned: planned, sub: sub, left: left, expected: expected, state: state, perDay: left > 0 ? Math.ceil(left / daysLeft / 10) * 10 : 0,
     scale: scale, pct: Math.min(100, Math.round(sub / scale * 100)), marks: marks.map(function (m) { return { at: m[0], label: m[1], pos: Math.round(m[0] / scale * 100) }; }) };
 }
+/* MONTH SCREEN WITHOUT THE PV PLAN (9 Dec 2026). The "My income" tab counts only money that is real or in class: done + in-class
+   commission, basic pay and bonuses already clocked. Not counted: commission from PV the person only plans to submit
+   (r.planc) and bonuses that the plan lifts. The sheet's Bonuses row is max(planned, clocked) so the clocked part is rebuilt
+   as the sheet's own "Bonus already clocked" cell does: weekly cash clocked + $100 streak blocks + Gold/Gold+ on PV submitted
+   so far (never above the sheet's row). Deductions are recomputed on done + in-class + basic with the sheet's CPF rules
+   (employee 20%, employer 17%, SDL 0.25% min $2 max $11.25). Self-help fund is kept as the sheet has it (cents to $3).
+   Finished months and months where the plan changes nothing return the sheet's own figures. force = always recompute (tests).
+   Approximations: employee/employer CPF rates are the standard 20%/17% (sheet Settings); fund is not re-banded. */
+function noPlanMonth(r, i, ym, fin, force) {
+  var R = function (a) { return Math.round(moneyNum(a[i])); };
+  var sheetBon = R(r.bonus), planc = moneyNum(r.planc[i]);
+  var clocked = Math.round(moneyNum(r.rsCash[i]) + moneyNum(r.rsStreak[i]) + goldFor(ym || 0, moneyNum(r.subPay[i])));
+  var bon = fin ? sheetBon : Math.max(0, Math.min(clocked, sheetBon));
+  var pl = payLines(r, i), dropped = !fin && (Math.round(planc) !== 0 || bon !== sheetBon);
+  var res;
+  if (!force && !dropped) {
+    var sdl0 = moneyNum(r.sdl[i]), er0 = pl.er;
+    res = { comm: pl.comm, basic: pl.basic, bon: pl.bon, gross: pl.gross, bank: pl.bank, cpf: pl.cpf, fund: pl.fund, er: er0, sdl: sdl0, pkg: pl.pkg, adjusted: pl.adjusted, changed: false };
+  } else {
+    var comm = Math.round(moneyNum(r.done[i]) + moneyNum(r.prog[i])), basic = R(r.basic), carry = comm + basic;
+    var cpf = Math.floor(carry <= 500 ? 0 : carry <= 750 ? 0.6 * (carry - 500) : 0.2 * carry + 1e-9);
+    var er = carry <= 50 ? 0 : carry <= 500 ? Math.round(0.17 * carry) : carry <= 750 ? Math.round(0.17 * carry + 0.6 * (carry - 500)) - cpf : Math.round(0.37 * carry) - cpf;
+    var sdl = Math.min(11.25, Math.max(2, Math.round(0.0025 * carry * 100) / 100)), fund = R(r.fund), gross = comm + basic + bon;
+    res = { comm: comm, basic: basic, bon: bon, gross: gross, bank: gross - cpf - fund, cpf: cpf, fund: fund, er: er, sdl: sdl, pkg: gross + er, adjusted: false, changed: dropped };
+  }
+  res.erTotal = res.er + res.sdl; res.cpfTot = res.cpf + res.er;
+  return res;
+}
 // GOAL-END
 /* One pace line for the Next Step card: saved PV plan for the open month against PV submitted so far (8 Dec 2026). Empty when no plan. */
 function paceLine(d, r, i, mo) {
@@ -442,14 +470,15 @@ function renderIncome(d) {
   var i = S.sel, r = d.rows, mo = d.months[i], fin = mo.state === 'final';
   var row = function (k, v, cls, note) { return '<div class="row ' + (cls || '') + '"><div class="k">' + esc(k) + (note ? '<small>' + esc(note) + '</small>' : '') + '</div><div class="v' + (v === '–' || v === '' ? ' dim' : '') + '">' + esc(v) + '</div></div>'; };
   var h = '';
+  var np = noPlanMonth(r, i, mo.ym || 0, fin), dp = Math.round((d.attrition == null ? 0.3 : d.attrition) * 100);
   h += '<div class="card hero"><div class="lbl">In your bank end of <b>' + esc(mo.label) + '</b></div>' +
-       '<div class="big">' + esc(r.bank[i] || '–') + '</div>' +
-       '<span class="tag ' + (fin ? 'final' : 'pending') + '">' + (fin ? 'finalised' : 'estimate · 30% drop-off assumed') + '</span>' +
-       '<div class="bounds">' + (fin ? 'This month is done.' : 'floor <b>' + esc(r.conf[i]) + '</b> already confirmed &nbsp;·&nbsp; ceiling <b>' + esc(r.best[i]) + '</b> if every learner completes') + '</div></div>';
+       '<div class="big">' + (r.bank[i] && r.bank[i] !== '–' ? esc(money(np.bank)) : '–') + '</div>' +
+       '<span class="tag ' + (fin ? 'final' : 'pending') + '">' + (fin ? 'finalised' : 'estimate · confirmed + in-class learners only') + '</span>' +
+       '<div class="bounds">' + (fin ? 'This month is done.' : 'PV plan is not counted here. See My goal.') + '</div></div>';
   h += '<div class="tiles">' +
        '<div class="tile"><div class="v">' + esc(r.subPay[i] || '–') + '</div><div class="l">PV submitted in ' + esc(mo.label.split(' ')[0]) + '</div></div>' +
        '<div class="tile"><div class="v">' + esc(r.tier[i] || '–') + '</div><div class="l">tier on this payout' + (d.ent ? '<br>incl. entrepreneur +1' : '') + '</div></div>' +
-       '<div class="tile"><div class="v">' + esc(r.rsCash[i] && r.rsCash[i] !== '–' ? r.rsCash[i] : (r.rsStreak[i] || '–')) + '</div><div class="l">bonus clocked</div></div></div>';
+       '<div class="tile"><div class="v">' + esc(np.bon > 0 ? money(np.bon) : '–') + '</div><div class="l">bonus clocked</div></div></div>';
   var ns = nextStep({ state: mo.state, ym: mo.ym || 0, pv: r.subPay[i], ent: d.ent, nextQtr: d.months[i + 1] ? r.subQtr[i + 1] : null, nextLabel: d.months[i + 1] ? d.months[i + 1].label : '' });
   if (ns) h += '<div class="card next"><h2>Next step<small>' + esc(mo.label) + '</small></h2><div class="big">' +
        (ns.top ? esc(ns.head) : '<b>' + esc(ns.gap.toLocaleString('en-US')) + ' PV</b> to go') + '</div><div class="bar"><i style="width:' + ns.pct + '%"></i></div><div class="why">' + esc(ns.why) + '</div>' + paceLine(d, r, i, mo) + '</div>';
@@ -459,13 +488,13 @@ function renderIncome(d) {
   }
   // The "Rising Star weeks (optional)" card was removed 7 Dec 2026 (Li Wei). The sheet works the weeks out from the PV plan.
   // what you receive: how you earn it -> where it goes -> on top from Enspire. No minus signs: CPF is the person's money.
-  var pl = payLines(r, i);
+  var pl = np;
   var sec = function (t) { return '<div class=\"sec\">' + esc(t) + '</div>'; };
   h += '<div class=\"card\"><h2>What you receive<small>end of ' + esc(mo.label) + '</small></h2>' +
        sec('How you earn it') +
-       row('Commission', money(pl.comm), '', 'done + in class + planned, 30% drop-off') +
+       row('Commission', money(pl.comm), '', 'done + in class, ' + dp + '% drop-off') +
        row('Basic pay', money(pl.basic), '', '$300 a month, everyone') +
-       row('Bonuses', money(pl.bon), '', 'no CPF on these') +
+       row('Bonuses', money(pl.bon), '', fin ? 'no CPF on these' : 'already clocked, no CPF on these') +
        row('GROSS PAY', money(pl.gross), 'head') +
        sec('Where it goes') +
        row('In your bank', money(pl.bank), 'bank', 'estimate') +
@@ -477,10 +506,10 @@ function renderIncome(d) {
        (pl.adjusted ? '<div class=\"msg\">Rounded to the dollar and made to add up: gross = bank + your CPF + fund.</div>' : '') + '</div>';
   h += '<div class="card">';
   h += '<details><summary>Paid on top by Bells <span style="font-weight:normal;color:#777;font-size:12px">never deducted from you</span></summary>' +
-       row('Employer CPF', r.cpfEmpr[i], 'sub', 'what is left of total CPF after your share') +
-       row('Employer SDL', r.sdl[i], 'sub', '0.25% of gross, min $2, max $11.25') +
-       row('Total employer contributions', r.erTotal[i], 'sub', 'employer CPF + SDL') +
-       row('TOTAL into your CPF account', r.cpfTot[i], 'head', 'your CPF + the employer share') + '</details>';
+       row('Employer CPF', money(np.er), 'sub', 'what is left of total CPF after your share') +
+       row('Employer SDL', '$' + np.sdl.toFixed(2), 'sub', '0.25% of gross, min $2, max $11.25') +
+       row('Total employer contributions', '$' + np.erTotal.toFixed(2), 'sub', 'employer CPF + SDL') +
+       row('TOTAL into your CPF account', money(np.cpfTot), 'head', 'your CPF + the employer share') + '</details>';
   h += '<details><summary>Your tier <span style="font-weight:normal;color:#777;font-size:12px">' + esc(r.tier[i]) + '</span></summary>' +
        row('PV you submitted that month', r.subComm[i], 'sub', 'earned by PV submitted in ' + r.tierMonth[i]) +
        row('PV in the quarter before', r.subQtr[i], 'sub', '18,000+ = 55%') +
