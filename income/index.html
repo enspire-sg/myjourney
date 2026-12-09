@@ -77,6 +77,7 @@
   .gtab input.pvin { width:100%; box-sizing:border-box; min-height:36px; border:1px solid #cfd6e4; border-radius:8px; text-align:right; font-size:13px; padding:2px 4px; background:#fff; color:#1f4fb0; font-weight:700; } .gtab input.pvin::placeholder { color:#999; font-weight:400; font-size:11px; }
   .gtab td.blue { background:#e3edff; color:#1f4fb0; font-weight:700; } .gtab tr.pvrow td { font-size:14px; }
   .goalline { display:flex; justify-content:space-between; align-items:center; background:#e8eef7; border-color:#9fb4d8; color:var(--navy); font-weight:600; font-size:14px; cursor:pointer; min-height:44px; } .goalline b { white-space:nowrap; margin-left:8px; } .goalline small { display:block; font-weight:400; font-size:12px; color:var(--grey); }
+  .gtab tr.sub td { border-top:none; font-size:11px; color:#667; padding:0 2px 3px; } .gtab tr.sub td:first-child { padding-left:8px; }
   .savedrow td { color:#777; font-size:12px; } .savedrow small { color:#999; }
   .linkbtn { background:none; border:none; color:#1f4fb0; font-size:14px; font-weight:600; padding:10px 0; text-decoration:underline; }
   .savednote { background:#fce8d5; color:#7a3e00; border-radius:10px; padding:8px 10px; margin:8px 0; font-weight:600; font-size:13px; }
@@ -347,13 +348,36 @@ function monthTable(r, idx, a, d) {
    30/40/30), so PV in the last two months before the goal month can add nothing and is left out. $ per PV = what the
    person's own finished classes paid per PV at their tier (kappa), x tier of the payout month x (1 - drop-off).
    Tier from the PV of the month before the payout month (as the sheet does) (6,000 = 45%, 10,000 = 55%; +10 points for entrepreneurs,
-   cap 60%). Bonuses counted: Gold / Gold+ only. Weekly Rising Star bonuses are NOT counted (kept as a safety margin). */
+   cap 60%). Bonuses counted (9 Dec 2026), each in the SAME month as the PV that earns it: Gold / Gold+ (goldFor) and weekly Rising Star (rsFor):
+   monthly PV spread evenly over the month's payout Mondays (as the sheet's autoWeeks_), avg >= 2,000 = every week Double ($100, max 5 paid),
+   avg >= 1,000 = every week a Rising Star week, and $100 per 3 such weeks IN THAT MONTH (rounded down; a run carried over from other months
+   is not counted, so the plan can only under-count). Current month: only the Mondays still to come, on PV not yet submitted, plus what is
+   already clocked, never below the sheet's own bonus. */
 var LAGS = [0.3, 0.4, 0.3];
 function tierOf(v, ent) { var t = v >= 10000 ? 0.55 : v >= 6000 ? 0.45 : 0.35; return Math.min(0.6, t + (ent ? 0.1 : 0)); }
 function cpfTake(carry) { carry = Math.max(0, carry); return carry <= 500 ? 0 : carry <= 750 ? 0.6 * (carry - 500) : Math.floor(0.2 * carry); }
 function goldFor(ym, pv) {
   if (ym >= 202610 && ym <= 202702) return (pv >= 4000 ? 300 : 0) + (pv >= 6000 ? 300 : 0);
   return pv >= 6000 ? 400 : 0;
+}
+var RS_BAR = 1000, DBL_BAR = 2000, DBL_CASH = 100, STREAK_N = 3, STREAK_CASH = 100, DBL_MAX_WEEKS = 5;
+/* Payout Mondays in calendar month ym (YYYYMM), counting only those on or after `from` (a Date, optional). */
+function mondaysIn(ym, from) {
+  var y = Math.floor(ym / 100), m = ym % 100, dim = new Date(Date.UTC(y, m, 0)).getUTCDate(), c = 0, lo = from ? from.getTime() : -Infinity;
+  for (var d = 1; d <= dim; d++) { var t = Date.UTC(y, m - 1, d); if (new Date(t).getUTCDay() === 1 && t >= lo) c++; }
+  return c;
+}
+/* Monday after today's week (the sheet counts payout Mondays from next Monday). today: Date or {y,m,d}. */
+function nextMonday(today) {
+  var y = today.y != null ? today.y : today.getFullYear(), m = today.m != null ? today.m : today.getMonth() + 1, d = today.d != null ? today.d : today.getDate();
+  var t = new Date(Date.UTC(y, m - 1, d)); return new Date(t.getTime() + (7 - ((t.getUTCDay() + 6) % 7)) * 86400000);
+}
+/* Weekly Rising Star money from `pv` spread over `weeks` payout Mondays. Safe side: rounds down, streak not carried between months. */
+function rsFor(pv, weeks) {
+  if (!(weeks > 0) || !(pv > 0)) return { cash: 0, streak: 0, total: 0, dbl: 0, rs: 0 };
+  var avg = pv / weeks, dbl = avg >= DBL_BAR ? weeks : 0, rs = avg >= RS_BAR ? weeks : 0;
+  var cash = Math.min(dbl, DBL_MAX_WEEKS) * DBL_CASH, streak = Math.floor(rs / STREAK_N) * STREAK_CASH;
+  return { cash: cash, streak: streak, total: cash + streak, dbl: dbl, rs: rs };
 }
 function kappaOf(r, ent) {
   var sd = 0, sp = 0;
@@ -372,7 +396,11 @@ function planTable(o, idx) {
     var t = tierOf(o.pv[i - 1] || 0, o.ent); if (qtr >= 18000) t = Math.max(t, Math.min(0.6, 0.55 + (o.ent ? 0.1 : 0)));
     var nw = 0;
     for (var q = 1; q <= 3; q++) { var j = i - q - 1; if (j >= 0) nw += Math.max(0, (o.pv[j] || 0) - (j === o.cur ? (o.cursub || 0) : 0)) * (j < o.cur ? 0 : 1) * LAGS[q - 1]; }
-    var neu = Math.round(nw * k * t * (1 - o.d)), bon = goldFor(o.months[i].ym || 0, o.pv[i] || 0);
+    var neu = Math.round(nw * k * t * (1 - o.d)), ym = o.months[i].ym || 0, gold = goldFor(ym, o.pv[i] || 0), wk = 0, pvw = o.pv[i] || 0, clocked = 0;
+    /* weekly Rising Star, same month as the PV. Months before this one are finished: the sheet's own bonus stands. */
+    if (i > o.cur) wk = mondaysIn(ym);
+    else if (i === o.cur && o.today) { wk = mondaysIn(ym, nextMonday(o.today)); pvw = Math.max(0, pvw - (o.cursub || 0)); clocked = Math.round(moneyNum(r.rsCash && r.rsCash[i]) + moneyNum(r.rsStreak && r.rsStreak[i])); }
+    var rsb = o.noRs ? 0 : rsFor(pvw, wk).total + clocked, bon = gold + rsb;
     if (i <= o.cur) bon = Math.max(bon, Math.round(moneyNum(r.bonus[i])));
     var gross = done + prog + neu + basic + bon, ded = Math.round(cpfTake(done + prog + neu + basic) + 1);
     out.push({ i: i, basic: basic, bon: bon, done: done, prog: prog, planc: neu, gross: gross, ded: ded, bank: gross - ded, pv: o.pv[i] || 0 });
@@ -388,26 +416,36 @@ function planGoalPV(o, gm, goal) {
   var elig = []; for (var j = first; j <= gm - 2; j++) elig.push(j);
   var best = null;
   /* The last two months before the goal month (gm-1, gm) pay no commission by then, but PV in them still earns Gold in
-     that month and sets the tier of the next payout. Each of them may carry 0, 4,000 or 6,000 PV (the Gold steps); the plan
+     that month and sets the tier of the next payout. Each of them may carry 0, 4,000, 6,000 or 8,000 PV (the Gold and Double-week steps; Gold and weekly Rising Star are paid in the same month); the plan
      with the lowest monthly level wins, and among those the one with the least PV in total. With 0 in both it is the old plan. */
   var extra = []; for (var z = Math.max(first, gm - 1); z <= gm; z++) if (elig.indexOf(z) < 0) extra.push(z);
-  var STEPS = [0, 4000, 6000];
-  var combos = [[]]; extra.forEach(function () { var nx = []; combos.forEach(function (c) { STEPS.forEach(function (st) { nx.push(c.concat([st])); }); }); combos = nx; });
+  var mk = function (STEPS) { var cs = [[]]; extra.forEach(function () { var nx = []; cs.forEach(function (c) { STEPS.forEach(function (st) { nx.push(c.concat([st])); }); }); cs = nx; }); return cs; };
   var base = function (L, lift, combo) { var pv = (o.base || []).slice(); elig.forEach(function (j, n) { var v = L; if (n === 0 && lift) v = Math.max(L, lift); if (j === cur) v = Math.max(v, o.cursub || 0); pv[j] = v; });
     extra.forEach(function (j, n) { var v = combo[n] || 0; if (j === cur) v = Math.max(v, o.cursub || 0); pv[j] = v; }); return pv; };
   if (!elig.length) return { ok: false, elig: elig, best: null };
-  for (var L = 0; L <= 30000; L += 500) {
-    [0, 4000, 6000, 10000].forEach(function (lift) {
-      combos.forEach(function (combo) {
-        var pv = base(L, lift, combo), x = planTable(Object.assign({}, o, { pv: pv }), [gm])[0];
-        if (x.bank >= goal) {
-          var tot = elig.concat(extra).reduce(function (a2, j) { return a2 + pv[j]; }, 0);
-          if (!best || tot < best.total) best = { total: tot, pv: pv, level: L, lift: lift, extra: extra.filter(function (j, n) { return combo[n] > 0; }) };
-        }
+  /* One search: lowest monthly level, then least PV in total. capL / capT (optional) limit level and total. */
+  var search = function (oo, combos, capL, capT) {
+    var bb = null;
+    for (var L = 0; L <= (capL == null ? 30000 : capL); L += 500) {
+      [0, 4000, 6000, 10000].forEach(function (lift) {
+        combos.forEach(function (combo) {
+          var pv = base(L, lift, combo), x = planTable(Object.assign({}, oo, { pv: pv }), [gm])[0];
+          if (x.bank >= goal) {
+            var tot = elig.concat(extra).reduce(function (a2, j) { return a2 + pv[j]; }, 0);
+            if (capT != null && tot > capT) return;
+            if (!bb || tot < bb.total) bb = { total: tot, pv: pv, level: L, lift: lift, extra: extra.filter(function (j, n) { return combo[n] > 0; }) };
+          }
+        });
       });
-    });
-    if (best) break;
-  }
+      if (bb) break;
+    }
+    return bb;
+  };
+  /* Weekly Rising Star and Gold are paid in the same month as the PV, so extra months may also carry 8,000 PV (2,000 a week over
+     4 Mondays). Safety: first work out the plan WITHOUT weekly Rising Star (the old rule); the new plan is never allowed a higher level
+     or more PV in total than that one. That old plan still reaches the goal here (bonuses only add), so a plan always exists. */
+  var old = search(Object.assign({}, o, { noRs: true }), mk([0, 4000, 6000]));
+  best = old ? search(o, mk([0, 4000, 6000, 8000]), old.level, old.total) : search(o, mk([0, 4000, 6000, 8000]));
   return { ok: !!best, elig: elig, best: best };
 }
 /* PLAN VS ACTUAL (8 Dec 2026): saved PV plan for the current month against PV submitted so far.
@@ -558,7 +596,7 @@ function wireGoal() {
   var base = function (dd, withEdits) {
     var pvx = basePv.slice(), ed = S.edit[S.id] || {};
     if (withEdits) Object.keys(ed).forEach(function (k) { pvx[+k] = moneyNum(ed[k]); });
-    return { r: r, months: d.months, ent: d.ent, a: g.a, d: dd, pv: pvx, base: basePv, cur: cur, cursub: cursub };
+    return { r: r, months: d.months, ent: d.ent, a: g.a, d: dd, pv: pvx, base: basePv, cur: cur, cursub: cursub, today: new Date() };
   };
   var weeks = function (v) { return Math.max(50, Math.round(v / 4.33 / 50) * 50); };
   var cache = null;
@@ -600,7 +638,7 @@ function wireGoal() {
       if (savedBank < amt) savedNote = 'Your saved plan reaches ' + money(savedBank) + ' in ' + monShort(d.months[gm]) + ': ' + money(amt - savedBank) + ' short.';
       sub = 'Plan: ' + Math.round(pl.best.total).toLocaleString('en-US') + ' PV in total, about ' + lv.toLocaleString('en-US') + ' a month. From ' + monShort(d.months[first]) + (pl.elig.length > 1 ? ' to ' + monShort(d.months[pl.elig[pl.elig.length - 1]]) : '') + ', about ' + weeks(lv).toLocaleString('en-US') + ' PV a week' +
         (pl.best.lift ? ' (lift ' + monShort(d.months[first]) + ' to ' + pl.best.lift.toLocaleString('en-US') + ' PV: it raises your tier or earns a bonus)' : '') +
-        (pl.best.extra.length ? '. Also submit ' + pl.best.extra.map(function (k) { return pl.best.pv[k].toLocaleString('en-US') + ' in ' + monShort(d.months[k]); }).join(' and ') + ': it adds no commission by ' + monShort(d.months[gm]) + ', but it earns Gold that month and sets your tier.'
+        (pl.best.extra.length ? '. Also submit ' + pl.best.extra.map(function (k) { return pl.best.pv[k].toLocaleString('en-US') + ' in ' + monShort(d.months[k]); }).join(' and ') + ': it adds no commission by ' + monShort(d.months[gm]) + ', but it earns bonuses that month and sets your tier.'
           : '. PV after ' + monShort(d.months[pl.elig[pl.elig.length - 1]]) + ' is paid too late to help ' + monShort(d.months[gm]) + '.');
     } else if (yours.bank >= amt) { head = 'Your saved plan already reaches it: ' + money(yours.bank) + ' in ' + monShort(d.months[gm]) + '.'; sub = 'No change needed. Keep to your PV plan.'; }
     else {
@@ -610,6 +648,7 @@ function wireGoal() {
       else { head = 'Not possible by ' + nm(gm) + ' or any month shown (to ' + nm(gs.gms[gs.gms.length - 1]) + ').'; sub = 'The sheet shows only a few months ahead; a later month may work.'; }
     }
     var cols = planTable(Object.assign({}, o, { pv: pv }), idx), last = cols[cols.length - 1];
+    cols.forEach(function (c) { c.bonG = Math.min(c.bon, goldFor(d.months[c.i].ym || 0, c.pv || 0)); c.bonR = c.bon - c.bonG; }); // split for display: Gold/Gold+ vs weekly Rising Star
     var hi = Math.abs(gs.dv - gs.a) > 1e-9;
     var row = function (lab, sub2, key, h, cls) { return '<tr' + (cls ? ' class="' + cls + '"' : '') + '><td>' + esc(lab) + (sub2 ? '<small>' + esc(sub2) + '</small>' : '') + '</td>' + cols.map(function (c) { return '<td' + (h && hi ? ' class="hi"' : '') + '>' + money(c[key]) + '</td>'; }).join('') + '</tr>'; };
     var sec = function (t) { return '<tr class="hd"><td colspan="' + (cols.length + 1) + '">' + t + '</td></tr>'; };
@@ -623,7 +662,7 @@ function wireGoal() {
     cols.forEach(function (c) { if (canEdit(c.i) && !(planned && !(planned.elig.indexOf(c.i) >= 0 || planned.best.extra.indexOf(c.i) >= 0) && c.i > gm - 2) && Math.round(moneyNum(c.pv)) !== Math.round(savedPv(c.i))) differs = true; });
     var savedRow = differs ? '<tr class="savedrow"><td>Saved plan<small>what is saved now</small></td>' + cols.map(function (c) { return canEdit(c.i) ? '<td>' + (savedPv(c.i) ? savedPv(c.i).toLocaleString('en-US') : '–') + '</td>' : '<td>–</td>'; }).join('') + '</tr>' : '';
     $('goal_tab').innerHTML = '<table><tr><th></th>' + idx.map(function (k) { return '<th>' + esc(monShort(d.months[k])) + '</th>'; }).join('') + '</tr>' + savedRow + pvRow +
-      sec('HOW YOU EARN IT') + row('Basic pay', '', 'basic') + row('Bonuses', '', 'bon') +
+      sec('HOW YOU EARN IT') + row('Basic pay', '', 'basic') + row('Bonuses', '', 'bon') + row('Gold / Gold+', '', 'bonG', false, 'sub') + row('Weekly Rising Star', '', 'bonR', false, 'sub') +
       row('Finished, not paid out yet', 'learners you have now', 'done') + row('Still in class', 'learners you have now', 'prog', true) +
       row('From PV you plan to submit', 'new learners', 'planc', true) + row('Gross pay', '', 'gross', false, 'tot') +
       sec('WHERE IT GOES') + row('In your bank', '', 'bank', true, 'bank') + row('Into your CPF and fund', '', 'ded', true, 'cpf') + '</table>';
@@ -632,7 +671,7 @@ function wireGoal() {
     var useSaved = saveKs.length ? '<button type="button" class="linkbtn" id="useSaved">Use my saved plan instead</button>' : '';
     var btn = saveKs.length && amt >= 0 ? '<button type="button" class="usebtn" id="usePlan">' + 'Save this PV plan' + '<small>saves ' + saveKs.map(function (k) { return monShort(d.months[k]) + ' ' + moneyNum(pv[k]).toLocaleString('en-US'); }).join(' · ') + ' to your PV plan</small></button><div class="usemsg" id="useMsg"></div>' : '<div class="usemsg" id="useMsg"></div>';
     $('goal_out').innerHTML = '<div class="gans ' + (amt > 0 && yours.bank < amt ? 'no' : (amt > 0 ? 'yes' : '')) + '">' + esc(head) + '<small>' + esc(sub) + '</small></div>' + (savedNote ? '<div class="savednote">' + esc(savedNote) + '</div>' : '') + btn + useSaved +
-      '<div class="gl">' + esc('Estimate only, worked out with your own sheet\'s rules and your learners\' completion record. Weekly Rising Star bonuses are not counted, so the real figure can be a little higher. Jan and Feb 2027 count the same Gold $300 + Gold+ $300 as Q4. That is an assumption, not confirmed.') + '</div>';
+      '<div class="gl">' + esc('Estimate only, worked out with your own sheet\'s rules and your learners\' completion record. Weekly Rising Star is counted on the safe side: PV spread evenly over the Mondays of each month, Double weeks at 2,000 PV a week, $100 per 3 weeks in the same month, no run carried over from other months. Jan and Feb 2027 count the same Gold $300 + Gold+ $300 as Q4. That is an assumption, not confirmed.') + '</div>';
     var ub = $('usePlan'), us = $('useSaved');
     if (us) us.onclick = function () { var ed = S.edit[S.id] = {}; cols.forEach(function (c) { if (canEdit(c.i) && !isLate(c.i)) ed[c.i] = Math.round(savedPv(c.i)); }); S.goalMsg = ''; draw(); };
     Array.prototype.forEach.call($('goal_tab').querySelectorAll('input.pvin'), function (inp) {
