@@ -679,7 +679,7 @@ function wireGoal() {
     var idx = gs.gms.filter(function (k) { return k <= gm; }).slice(-5);
     $('pills').innerHTML = dropChoices(gs.a).map(function (c) {
       var pl = amt > 0 ? planGoalPV(base(c.v), gm, amt) : null, need = '';
-      if (pl && pl.ok) need = pl.best.level.toLocaleString('en-US') + ' a month<br>' + Math.round(pl.best.total).toLocaleString('en-US') + ' PV in total'; else if (pl) need = 'not possible';
+      if (pl && pl.ok) need = pl.best.level.toLocaleString('en-US') + ' a month'; else if (pl) need = 'not possible';
       var on = Math.abs(c.v - gs.dv) < 1e-9, tag = Math.abs(c.v - gs.a) < 1e-9 ? 'your setting' : (c.pct === 10 ? 'best case' : '');
       return '<button type="button" class="pill' + (on ? ' on' : '') + '" data-v="' + c.v + '">' + c.pct + '%<small>' + (need || tag) + '</small></button>';
     }).join('');
@@ -745,7 +745,7 @@ function wireGoal() {
     var useSaved = saveKs.length ? '<button type="button" class="linkbtn" id="useSaved">Use my saved plan instead</button>' : '';
     var btn = saveKs.length && amt >= 0 ? '<button type="button" class="usebtn" id="usePlan">' + 'Save this PV plan' + '<small>saves ' + saveKs.map(function (k) { return monShort(d.months[k]) + ' ' + moneyNum(pv[k]).toLocaleString('en-US'); }).join(' · ') + ' to your PV plan</small></button><div class="usemsg" id="useMsg"></div>' : '<div class="usemsg" id="useMsg"></div>';
     $('goal_out').innerHTML = '<div class="gans ' + (amt > 0 && yours.bank < amt ? 'no' : (amt > 0 ? 'yes' : '')) + '">' + esc(head) + '<small>' + esc(sub) + '</small></div>' + (savedNote ? '<div class="savednote">' + esc(savedNote) + '</div>' : '') + btn + useSaved +
-      '<div class="gl">' + esc('Estimate only, worked out with your own sheet\'s rules and your learners\' completion record. Weekly Rising Star is counted on the safe side: PV spread evenly over the Mondays of each month, Double weeks at 2,000 PV a week, $100 per 3 weeks in the same month, no run carried over from other months. From Oct 2026 on, every month counts the Q4 bonus rule (Gold $300 at 4,000 PV + Gold+ $300 more at 6,000 PV). That is an assumption, not confirmed: it continues until HQ says otherwise.') + '</div>';
+      '<div class="gl">' + esc('Estimate only.') + '</div>';
     var ub = $('usePlan'), us = $('useSaved');
     if (us) us.onclick = function () { var ed = S.edit[S.id] = {}; cols.forEach(function (c) { if (canEdit(c.i) && !isLate(c.i)) ed[c.i] = Math.round(savedPv(c.i)); }); S.goalMsg = ''; draw(); };
     Array.prototype.forEach.call($('goal_tab').querySelectorAll('input.pvin'), function (inp) {
