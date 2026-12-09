@@ -256,7 +256,7 @@ function pvNum(v) { var n = parseFloat(String(v == null ? '' : v).replace(/[^0-9
    next month's SUV, which is not known yet). */
 function nextStep(o) {
   if (!o || o.state !== 'current') return null;
-  var pv = pvNum(o.pv), q4 = o.ym >= 202610 && o.ym <= 202702;
+  var pv = pvNum(o.pv), q4 = o.ym >= 202610;
   var hasNext = !!o.nextLabel, qtrTop = o.nextQtr != null && pvNum(o.nextQtr) >= 18000;
   var steps = q4 ? [[4000, 'Gold bonus: +$300 in your bank this month.'], [6000, 'Gold+ bonus: another +$300 this month (total $600).']]
                  : [[6000, 'Gold+ bonus: +$400 in your bank this month.']];
@@ -293,7 +293,7 @@ function goalPlan(o) {
   var rate = (sp > 0 && gross > 0 && net > 0) ? (sd / sp) * (1 - drop) * Math.min(1, net / gross) : 0;
   if (!(rate > 0)) return { state: 'noplan', lines: ['Add a PV plan first.', 'There is no PV with commission on it yet, so a goal cannot be worked out.'] };
   var gap = goal - bank, extraPv = Math.ceil(gap / rate / 100) * 100, pv = moneyNum(o.subPay), after = pv + extraPv;
-  var q4 = o.ym >= 202610 && o.ym <= 202702;
+  var q4 = o.ym >= 202610;
   var marks = (q4 ? [[4000, 'Gold bonus (+$300)'], [6000, 'Gold+ bonus (+$300 more)']] : [[6000, 'Gold+ bonus (+$400)']])
     .concat(o.ent ? [[6000, 'a higher tier'], [10000, 'a higher tier']] : [[6000, 'tier 45%'], [10000, 'tier 55%']]);
   var unlocks = [];
@@ -356,8 +356,10 @@ function monthTable(r, idx, a, d) {
 var LAGS = [0.3, 0.4, 0.3];
 function tierOf(v, ent) { var t = v >= 10000 ? 0.55 : v >= 6000 ? 0.45 : 0.35; return Math.min(0.6, t + (ent ? 0.1 : 0)); }
 function cpfTake(carry) { carry = Math.max(0, carry); return carry <= 500 ? 0 : carry <= 750 ? 0.6 * (carry - 500) : Math.floor(0.2 * carry); }
-function goldFor(ym, pv) {
-  if (ym >= 202610 && ym <= 202702) return (pv >= 4000 ? 300 : 0) + (pv >= 6000 ? 300 : 0);
+/* prev=true is the rule shipped 8 Dec 2026 (window 202610-202702, then $400). Used ONLY as a ceiling reference inside planGoalPV
+   so the open-ended rule can never ask for a higher level or more total PV than the plan shipped before it. */
+function goldFor(ym, pv, prev) {
+  if (ym >= 202610 && (!prev || ym <= 202702)) return (pv >= 4000 ? 300 : 0) + (pv >= 6000 ? 300 : 0);
   return pv >= 6000 ? 400 : 0;
 }
 var RS_BAR = 1000, DBL_BAR = 2000, DBL_CASH = 100, STREAK_N = 3, STREAK_CASH = 100, DBL_MAX_WEEKS = 5;
@@ -396,7 +398,7 @@ function planTable(o, idx) {
     var t = tierOf(o.pv[i - 1] || 0, o.ent); if (qtr >= 18000) t = Math.max(t, Math.min(0.6, 0.55 + (o.ent ? 0.1 : 0)));
     var nw = 0;
     for (var q = 1; q <= 3; q++) { var j = i - q - 1; if (j >= 0) nw += Math.max(0, (o.pv[j] || 0) - (j === o.cur ? (o.cursub || 0) : 0)) * (j < o.cur ? 0 : 1) * LAGS[q - 1]; }
-    var neu = Math.round(nw * k * t * (1 - o.d)), ym = o.months[i].ym || 0, gold = goldFor(ym, o.pv[i] || 0), wk = 0, pvw = o.pv[i] || 0, clocked = 0;
+    var neu = Math.round(nw * k * t * (1 - o.d)), ym = o.months[i].ym || 0, gold = goldFor(ym, o.pv[i] || 0, o.prevGold), wk = 0, pvw = o.pv[i] || 0, clocked = 0;
     /* weekly Rising Star, same month as the PV. Months before this one are finished: the sheet's own bonus stands. */
     if (i > o.cur) wk = mondaysIn(ym);
     else if (i === o.cur && o.today) { wk = mondaysIn(ym, nextMonday(o.today)); pvw = Math.max(0, pvw - (o.cursub || 0)); clocked = Math.round(moneyNum(r.rsCash && r.rsCash[i]) + moneyNum(r.rsStreak && r.rsStreak[i])); }
@@ -444,8 +446,12 @@ function planGoalPV(o, gm, goal) {
   /* Weekly Rising Star and Gold are paid in the same month as the PV, so extra months may also carry 8,000 PV (2,000 a week over
      4 Mondays). Safety: first work out the plan WITHOUT weekly Rising Star (the old rule); the new plan is never allowed a higher level
      or more PV in total than that one. That old plan still reaches the goal here (bonuses only add), so a plan always exists. */
-  var old = search(Object.assign({}, o, { noRs: true }), mk([0, 4000, 6000]));
-  best = old ? search(o, mk([0, 4000, 6000, 8000]), old.level, old.total) : search(o, mk([0, 4000, 6000, 8000]));
+  var old = search(Object.assign({}, o, { noRs: true, prevGold: true }), mk([0, 4000, 6000]));
+  var oldNew = search(Object.assign({}, o, { noRs: true }), mk([0, 4000, 6000])), C = mk([0, 4000, 6000, 8000]),
+      prev = old ? search(Object.assign({}, o, { prevGold: true }), C, old.level, old.total) : null;
+  /* caps: never above the plan shipped before (prev), nor above the same plan without weekly Rising Star under the current rule */
+  best = (prev && oldNew && search(o, C, Math.min(prev.level, oldNew.level), Math.min(prev.total, oldNew.total))) ||
+         (prev && search(o, C, prev.level, prev.total)) || (oldNew && search(o, C, oldNew.level, oldNew.total)) || search(o, C);
   return { ok: !!best, elig: elig, best: best };
 }
 /* PLAN VS ACTUAL (8 Dec 2026): saved PV plan for the current month against PV submitted so far.
@@ -453,7 +459,7 @@ function planGoalPV(o, gm, goal) {
 function planVsActual(o) {
   var planned = Math.round(moneyNum(o.planned)), sub = Math.round(moneyNum(o.sub));
   if (!(planned > 0) || !(o.dim > 0)) return null;
-  var day = Math.min(Math.max(o.day, 1), o.dim), q4 = o.ym >= 202610 && o.ym <= 202702;
+  var day = Math.min(Math.max(o.day, 1), o.dim), q4 = o.ym >= 202610;
   var expected = Math.round(planned * day / o.dim / 10) * 10, left = Math.max(0, planned - sub), daysLeft = o.dim - day + 1;
   var marks = q4 ? [[4000, 'Gold 4,000'], [6000, 'Gold+ 6,000']] : [[6000, 'Gold+ 6,000']];
   var scale = Math.max(planned, sub, marks[marks.length - 1][0]);
@@ -556,7 +562,7 @@ function renderIncome(d) {
        row('Double Rising Star weeks clocked', r.rsDbl[i], 'sub', 'paid Monday after') +
        row('Weekly bonus already clocked', r.rsCash[i], 'sub') +
        row('Rising Star 3 weeks in a row', r.rsStreak[i], 'sub', '$100 a block') +
-       row('PV submitted this month so far', r.subPay[i], 'sub', '4,000+ = Gold $300 · 6,000+ = Gold+ $300 more (Oct to Dec 2026)') + '</details>';
+       row('PV submitted this month so far', r.subPay[i], 'sub', '4,000+ = Gold $300 · 6,000+ = Gold+ $300 more (Q4 2026 rule, assumed to continue)') + '</details>';
   h += '</div><div class="foot">Numbers come straight from ' + esc(d.name) + "'s sheet · updated from HQ every morning · rounded to the dollar, a dash means nothing yet</div>";
   return h;
 }
@@ -671,7 +677,7 @@ function wireGoal() {
     var useSaved = saveKs.length ? '<button type="button" class="linkbtn" id="useSaved">Use my saved plan instead</button>' : '';
     var btn = saveKs.length && amt >= 0 ? '<button type="button" class="usebtn" id="usePlan">' + 'Save this PV plan' + '<small>saves ' + saveKs.map(function (k) { return monShort(d.months[k]) + ' ' + moneyNum(pv[k]).toLocaleString('en-US'); }).join(' · ') + ' to your PV plan</small></button><div class="usemsg" id="useMsg"></div>' : '<div class="usemsg" id="useMsg"></div>';
     $('goal_out').innerHTML = '<div class="gans ' + (amt > 0 && yours.bank < amt ? 'no' : (amt > 0 ? 'yes' : '')) + '">' + esc(head) + '<small>' + esc(sub) + '</small></div>' + (savedNote ? '<div class="savednote">' + esc(savedNote) + '</div>' : '') + btn + useSaved +
-      '<div class="gl">' + esc('Estimate only, worked out with your own sheet\'s rules and your learners\' completion record. Weekly Rising Star is counted on the safe side: PV spread evenly over the Mondays of each month, Double weeks at 2,000 PV a week, $100 per 3 weeks in the same month, no run carried over from other months. Jan and Feb 2027 count the same Gold $300 + Gold+ $300 as Q4. That is an assumption, not confirmed.') + '</div>';
+      '<div class="gl">' + esc('Estimate only, worked out with your own sheet\'s rules and your learners\' completion record. Weekly Rising Star is counted on the safe side: PV spread evenly over the Mondays of each month, Double weeks at 2,000 PV a week, $100 per 3 weeks in the same month, no run carried over from other months. From Oct 2026 on, every month counts the Q4 bonus rule (Gold $300 at 4,000 PV + Gold+ $300 more at 6,000 PV). That is an assumption, not confirmed: it continues until HQ says otherwise.') + '</div>';
     var ub = $('usePlan'), us = $('useSaved');
     if (us) us.onclick = function () { var ed = S.edit[S.id] = {}; cols.forEach(function (c) { if (canEdit(c.i) && !isLate(c.i)) ed[c.i] = Math.round(savedPv(c.i)); }); S.goalMsg = ''; draw(); };
     Array.prototype.forEach.call($('goal_tab').querySelectorAll('input.pvin'), function (inp) {
