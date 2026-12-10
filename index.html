@@ -1422,7 +1422,7 @@ body.bg-modal-open{ overflow: hidden; }
   /* Build stamp. iPhone Home Screen apps can keep an old copy of this page for minutes after a
    * publish, so each open compares itself with version.txt (never cached) and reloads once if it is
    * behind. The stamp is also shown under the page so a screenshot says which build it was. */
-  const BUILD='2026-12-09.2';
+  const BUILD='2026-12-10.1';
   (function selfUpdate_(){
     try{
       fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():null;}).then(function(v){
@@ -1434,9 +1434,44 @@ body.bg-modal-open{ overflow: hidden; }
     }catch(e){}
   })();
   const API_URL='https://script.google.com/macros/s/AKfycbw7iDdgoP_JdGq_lchaQiH2iLk7tGi2XeADYKTkRaZ3hX97LxYoFp9a33Rd5oyiwFPNvg/exec?api=1';
+  /* RUN_RETRY_BEGIN (10 Dec 2026): Apps Script sometimes stalls 25s+ on about 3 in 10 calls. READ-ONLY calls
+   (allow-list below, each audited to write nothing) get an 8s timeout and up to 2 automatic retries (last try 12s).
+   Writes and anything not listed behave exactly as before: no timeout, never sent twice. A server error
+   payload (ok:false) is never retried. */
+  const READ_RETRY_FNS_=new Set(['getActionItems','getActionItemsAs','getApplicationsList','getAsset','getConfirmersForAllSteps','getConfirmersForStep','getGuide','getGuideAs','getIpaOverview','getIpaPerformance','getIpaReport','getIpaTeamReport','getJourney','getJourneyBundle','getKukupTeam','getLeaderBoard','getMyIpaTally','getObservablePeople','getPerson','getPipeline','getResourceBody','getResourceBodyAs','getResourceList','getSetterBoard','getSetterChoices','getTeam','getTeamPerformance','getTier','getViewAsPeople','listJourneyDevices']);
+  const READ_TRY_MS_=[8000,8000,12000];
+  const NET_MSG_='Could not reach My Journey. Check your connection and try again.';
+  function runSlowNote_(fn){
+    try{ if((fn==='getGuide'||fn==='getGuideAs')&&typeof document!=='undefined'){ const t=document.getElementById('gTitle'); if(t&&t.textContent==='Loading\u2026')t.textContent='Still loading\u2026'; } }catch(e){}
+  }
+  async function runRead_(fn,args){
+    let lastErr=null;
+    for(let i=0;i<READ_TRY_MS_.length;i++){
+      if(i>0)runSlowNote_(fn);
+      const ctl=new AbortController(), timer=setTimeout(function(){ ctl.abort(); },READ_TRY_MS_[i]);
+      try{
+        const response=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},
+          body:JSON.stringify({fn:fn,args:args}),redirect:'follow',credentials:'omit',signal:ctl.signal});
+        const text=await response.text();
+        clearTimeout(timer);
+        let payload;
+        try{ payload=JSON.parse(text); }
+        catch(e){ const ue=new Error('My Journey returned an unreadable response.'); ue.kind='network'; throw ue; }
+        if(!response.ok||!payload||payload.ok!==true){ const se=new Error(String(payload&&payload.error||'Request failed.')); se.kind='server'; throw se; }
+        return payload.result;
+      }catch(e){
+        clearTimeout(timer);
+        if(e&&(e.kind==='server'||(e.kind==='network'&&e.message!==NET_MSG_)))throw e;
+        lastErr=new Error(NET_MSG_); lastErr.kind='network';
+      }
+    }
+    throw lastErr;
+  }
   async function run(fn){
     const args=[].slice.call(arguments,1);
+    if(READ_RETRY_FNS_.has(fn))return runRead_(fn,args);
     let response;
+/* RUN_RETRY_END */
     try{
       response=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},
         body:JSON.stringify({fn:fn,args:args}),redirect:'follow',credentials:'omit'});
