@@ -175,6 +175,7 @@
   }
 </style>
 <style>.apps-link{display:none;margin-top:6px;padding:5px 11px;border:1px solid currentColor;border-radius:999px;font-size:.78rem;font-weight:700;text-decoration:none;color:inherit;opacity:.8;align-self:flex-start}.apps-link:not([hidden]){display:inline-block}.apps-link:hover{opacity:1}</style>
+<style>header .fresh{font-size:12px;margin-top:3px;font-weight:600;opacity:.9}header .fresh.warn{color:#ffd27a}body.cachedview main{pointer-events:none}@media (min-width:900px){header .fresh{font-size:15px}}</style>
 </head>
 <body>
 <div id="busy"></div>
@@ -182,6 +183,7 @@
   <h1>MY INCOME</h1>
   <a id="mjLink" class="apps-link" href="https://enspire-sg.github.io/myjourney/" target="_top" rel="noopener" style="display:inline-block;margin-right:6px">&larr; My Journey</a>
   <div class="who" id="who">Signing in…</div>
+  <div class="fresh" id="fresh" style="display:none" role="status" aria-live="polite"></div>
   <select class="person" id="person" style="display:none"></select>
 </header>
 <div class="months" id="months"></div>
@@ -255,11 +257,28 @@ function callR(fn) {
 }
 function showEnded() {
   busy(false); S.token = ''; try { sessionStorage.removeItem(TOKEN_KEY); } catch (x) {}
+  IC.clear(); S.shown = null; S.data = null; setFresh('');
   $('main').innerHTML = '<div class="card"><div class="err" style="margin:0 0 10px">Your session ended. Open My Income again from My Journey.</div>' +
     '<a class="usebtn" style="display:block;text-align:center;text-decoration:none;line-height:52px" href="https://enspire-sg.github.io/myjourney/" target="_top" rel="noopener">Open My Journey ›</a></div>';
   $('months').innerHTML = '';
 }
+function setFresh(state, at) {
+  var el = $('fresh'); if (!el) return;
+  el.textContent = IC.label(state, at); el.style.display = state ? 'block' : 'none'; el.className = 'fresh' + (state === 'failed' ? ' warn' : '');
+  document.body.className = state === 'stale' || state === 'failed' ? 'cachedview' : '';
+}
+function discardCache() {
+  IC.clear(); S.shown = null; S.data = null; S.id = null; setFresh('');
+  $('main').innerHTML = '<div class="empty">Loading…</div>'; $('months').innerHTML = '';
+}
+function cacheNow() { if (S.user && S.autoKey != null && S.id === S.autoKey && S.data) IC.write(S.user, S.autoKey, S.data); }
+function showCached() {
+  var c = IC.read(); if (!c) return;
+  S.shown = c; S.data = c.data; S.id = c.key;
+  try { render(); setFresh('stale', c.at); } catch (e) { discardCache(); }
+}
 function boot() {
+  showCached();
   var saved = ''; try { saved = sessionStorage.getItem(TOKEN_KEY) || ''; } catch (e) {}
   var p;
   // An old form-POST link re-sent after a reload carries a used pass; fall back to the token we already hold, and ONLY for that error.
@@ -270,9 +289,11 @@ function boot() {
   p.then(function (r) {
     busy(false);
     S.token = r.token; try { sessionStorage.setItem(TOKEN_KEY, r.token); } catch (e) {}
-    S.people = r.people;
+    S.people = r.people; S.user = IC.norm(r.user); S.autoKey = null;
+    // A different person (or an unknown one) than the saved copy belongs to: remove it at once, before anything else.
+    if (S.shown && (!S.user || S.user !== S.shown.user)) discardCache();
     $('who').textContent = r.user ? 'Signed in as ' + r.user : 'Signed in';
-    if (!r.people.length) { $('main').innerHTML = '<div class="empty">No income sheets are available for this account.</div>'; return; }
+    if (!r.people.length) { if (S.shown) discardCache(); $('main').innerHTML = '<div class="empty">No income sheets are available for this account.</div>'; return; }
     var sel = $('person');
     var own = r.people.filter(function (p) { return p.own; })[0] || null;
     // Neutral landing: someone with no sheet of their own (an admin) must pick a person; we never open somebody's income for them.
@@ -283,6 +304,8 @@ function boot() {
     sel.onchange = function () { if (sel.value) load(sel.value); else showPick(); };
     if (needPick) { sel.value = ''; showPick(); return; }
     own = own || r.people[0];
+    S.autoKey = own.key;
+    if (S.shown && S.shown.key !== own.key) discardCache();
     sel.value = own.key;
     load(own.key);
   }).catch(function (e) {
@@ -290,13 +313,24 @@ function boot() {
     try { sessionStorage.removeItem(TOKEN_KEY); } catch (x) {}
     S.token = '';
     if (isEnded(e)) { showEnded(); return; }
+    if (S.shown) { setFresh('failed', S.shown.at); return; }
     showErr(e);
   });
 }
-function showPick() { $('main').innerHTML = '<div class="empty">Choose a person above to see their income.</div>'; $('months').innerHTML = ''; }
+function showPick() { if (S.shown) discardCache(); $('main').innerHTML = '<div class="empty">Choose a person above to see their income.</div>'; $('months').innerHTML = ''; }
 function load(key) {
   S.id = key; busy(true);
-  callR('loadMine', S.token, key).then(function (d) { busy(false); S.data = d; if (S.people.length === 1) $('who').textContent = d.name; render(); }).catch(function (e) { if (isEnded(e)) showEnded(); else showErr(e); });
+  var auto = key === S.autoKey, shown = S.shown && auto;
+  if (!auto && S.shown) discardCache();
+  S.id = key;
+  callR('loadMine', S.token, key).then(function (d) {
+    busy(false); S.data = d; S.shown = null; if (S.people.length === 1) $('who').textContent = d.name; render();
+    setFresh(auto && shown ? 'fresh' : ''); cacheNow();
+  }).catch(function (e) {
+    if (isEnded(e)) showEnded();
+    else if (shown && S.shown) { busy(false); setFresh('failed', S.shown.at); }
+    else showErr(e);
+  });
 }
 function showErr(e) { busy(false); $('main').insertAdjacentHTML('afterbegin', '<div class="err">' + esc(e && e.message ? e.message : e) + '</div>'); }
 
@@ -314,6 +348,48 @@ function render() {
   if (S.tab === 'goal') wireGoal();
   var gl = $('goalLine'); if (gl) { gl.onclick = function () { S.tab = 'goal'; render(); window.scrollTo(0, 0); }; gl.onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') gl.onclick(); }; }
 }
+
+// INSTANTCACHE-BEGIN (pure; tested by tests/instantcache.test.js, which extracts this block)
+// Private per-phone copy of the LAST loadMine result, so the page can show it at once. Lives only in this browser's localStorage,
+// keyed by the signed-in email (from the redeem result, never the URL). Holds data only: never the pass, never a token.
+// One person per phone: writing for a user removes every other user's copy. The email in the pointer is read only to pick the copy.
+var IC_LAST = 'incomeCache.last', IC_PFX = 'incomeCache.v1.';
+var IC = {
+  norm: function (e) { return String(e == null ? '' : e).trim().toLowerCase(); },
+  clear: function () {
+    try {
+      var ks = [], i, k;
+      for (i = 0; i < localStorage.length; i++) { k = localStorage.key(i); if (k === IC_LAST || (k && k.indexOf(IC_PFX) === 0)) ks.push(k); }
+      ks.forEach(function (x) { localStorage.removeItem(x); });
+    } catch (e) {}
+  },
+  read: function () {
+    try {
+      var ptr = JSON.parse(localStorage.getItem(IC_LAST) || 'null');
+      if (!ptr || !ptr.user || !ptr.key) return null;
+      var ent = JSON.parse(localStorage.getItem(IC_PFX + ptr.user) || 'null');
+      if (!ent || ent.key !== ptr.key || !ent.data || !ent.data.months || !ent.data.rows) return null;
+      return { user: ptr.user, key: ptr.key, at: ent.at, data: ent.data };
+    } catch (e) { return null; }
+  },
+  write: function (user, key, data) {
+    user = IC.norm(user); if (!user || !key || !data) return;
+    try {
+      IC.clear();
+      localStorage.setItem(IC_PFX + user, JSON.stringify({ key: String(key), at: Date.now(), data: data }));
+      localStorage.setItem(IC_LAST, JSON.stringify({ user: user, key: String(key) }));
+    } catch (e) { IC.clear(); }
+  },
+  when: function (at, now) {
+    var d = new Date(at), n = new Date(now == null ? Date.now() : now);
+    var t = d.toLocaleTimeString('en-SG', { hour: 'numeric', minute: '2-digit' });
+    return d.toDateString() === n.toDateString() ? t : d.toLocaleDateString('en-SG', { day: 'numeric', month: 'short' }) + ', ' + t;
+  },
+  label: function (state, at) {
+    return state === 'stale' ? 'Showing saved copy, updating…' : state === 'fresh' ? 'Updated just now' : state === 'failed' ? 'Could not refresh, showing saved copy from ' + IC.when(at) : '';
+  }
+};
+// INSTANTCACHE-END
 
 // NEXTSTEP-BEGIN (pure; tested by tests/nextstep.test.js, which extracts this block)
 function pvNum(v) { var n = parseFloat(String(v == null ? '' : v).replace(/[^0-9.]/g, '')); return isFinite(n) ? n : 0; }
@@ -760,7 +836,7 @@ function wireGoal() {
       ub.disabled = true; var msg = $('useMsg'); msg.textContent = 'Saving…';
       var chain = Promise.resolve(), done = 0, last2 = null;
       saveKs.forEach(function (k) { chain = chain.then(function () { return callR('savePlan', S.token, S.id, 'pv', k, moneyNum(pv[k])); }).then(function (nd) { done++; last2 = nd; }); });
-      chain.then(function () { S.data = last2; S.edit[S.id] = {}; S.goalMsg = 'Saved ✓ PV plan: ' + saveKs.map(function (k) { return monShort(d.months[k]) + ' ' + moneyNum(pv[k]).toLocaleString('en-US'); }).join(', '); render(); })
+      chain.then(function () { S.data = last2; cacheNow(); S.edit[S.id] = {}; S.goalMsg = 'Saved ✓ PV plan: ' + saveKs.map(function (k) { return monShort(d.months[k]) + ' ' + moneyNum(pv[k]).toLocaleString('en-US'); }).join(', '); render(); })
         .catch(function (e) { ub.disabled = false; msg.textContent = 'Not saved' + (done ? ' (' + done + ' of ' + saveKs.length + ' months were saved)' : '') + ': ' + String((e && e.message) || e) + ' Tap again to retry.'; });
     };
     if (S.goalMsg && $('useMsg')) { $('useMsg').textContent = S.goalMsg; }
@@ -779,7 +855,7 @@ function wireInputs() {
     busy(true); S.saved = false;
     var sv = $('saved'); if (sv) sv.textContent = 'Saving…';
     callR('savePlan', S.token, S.id, field, col, value).then(function (nd) {
-      busy(false); S.data = nd; S.saved = true; S.planOpen = true; render();
+      busy(false); S.data = nd; cacheNow(); S.saved = true; S.planOpen = true; render();
       setTimeout(function () { S.saved = false; var e = $('saved'); if (e) e.textContent = ''; }, 3000);
     }).catch(function (e) { S.saved = false; var sv2 = $('saved'); if (sv2) sv2.textContent = ''; showErr(e); });
   };
