@@ -471,9 +471,11 @@ function planTable(o, idx) {
     if (i > o.cur) wk = mondaysIn(ym);
     else if (i === o.cur && o.today) { wk = mondaysIn(ym, nextMonday(o.today)); pvw = Math.max(0, pvw - (o.cursub || 0)); clocked = Math.round(moneyNum(r.rsCash && r.rsCash[i]) + moneyNum(r.rsStreak && r.rsStreak[i])); }
     var rsb = o.noRs ? 0 : rsFor(pvw, wk).total + clocked, bon = gold + rsb;
+    var rsDbl = i < o.cur ? Math.round(moneyNum(r.rsCash && r.rsCash[i])) : (o.noRs ? 0 : rsFor(pvw, wk).cash + Math.round(moneyNum(r.rsCash && r.rsCash[i])));
     if (i <= o.cur) bon = Math.max(bon, Math.round(moneyNum(r.bonus[i])));
     var gross = done + prog + neu + basic + bon, ded = Math.round(cpfTake(done + prog + neu + basic) + 1);
-    out.push({ i: i, basic: basic, bon: bon, done: done, prog: prog, planc: neu, gross: gross, ded: ded, bank: gross - ded, pv: o.pv[i] || 0 });
+    var rowO = { i: i, basic: basic, bon: bon, done: done, prog: prog, planc: neu, gross: gross, ded: ded, bank: gross - ded, pv: o.pv[i] || 0 };
+    Object.defineProperty(rowO, 'rsDbl', { value: rsDbl, enumerable: false }); out.push(rowO);
   });
   return out;
 }
@@ -722,7 +724,10 @@ function wireGoal() {
       else { head = 'Not possible by ' + nm(gm) + ' or any month shown (to ' + nm(gs.gms[gs.gms.length - 1]) + ').'; sub = 'The sheet shows only a few months ahead; a later month may work.'; }
     }
     var cols = planTable(Object.assign({}, o, { pv: pv }), idx), last = cols[cols.length - 1];
-    cols.forEach(function (c) { c.bonG = Math.min(c.bon, goldFor(d.months[c.i].ym || 0, c.pv || 0)); c.bonR = c.bon - c.bonG; }); // split for display: Gold/Gold+ vs weekly Rising Star
+    cols.forEach(function (c) {
+      var g = Math.min(c.bon, goldFor(d.months[c.i].ym || 0, c.pv || 0)), rest = c.bon - g, g1 = Math.min(g, (c.pv || 0) >= 4000 ? 300 : 0);
+      c.bonG1 = g1; c.bonG2 = g - g1; c.bonRD = Math.min(rest, c.rsDbl || 0); c.bonRC = rest - c.bonRD;
+    }); // split for display: Gold, Gold+, Double Rising Star, consecutive Rising Star
     var hi = Math.abs(gs.dv - gs.a) > 1e-9;
     var row = function (lab, sub2, key, h, cls) { return '<tr' + (cls ? ' class="' + cls + '"' : '') + '><td>' + esc(lab) + (sub2 ? '<small>' + esc(sub2) + '</small>' : '') + '</td>' + cols.map(function (c) { return '<td' + (h && hi ? ' class="hi"' : '') + '>' + money(c[key]) + '</td>'; }).join('') + '</tr>'; };
     var sec = function (t) { return '<tr class="hd"><td colspan="' + (cols.length + 1) + '">' + t + '</td></tr>'; };
@@ -736,7 +741,7 @@ function wireGoal() {
     cols.forEach(function (c) { if (canEdit(c.i) && !(planned && !(planned.elig.indexOf(c.i) >= 0 || planned.best.extra.indexOf(c.i) >= 0) && c.i > gm - 2) && Math.round(moneyNum(c.pv)) !== Math.round(savedPv(c.i))) differs = true; });
     var savedRow = differs ? '<tr class="savedrow"><td>Saved plan<small>what is saved now</small></td>' + cols.map(function (c) { return canEdit(c.i) ? '<td>' + (savedPv(c.i) ? savedPv(c.i).toLocaleString('en-US') : '–') + '</td>' : '<td>–</td>'; }).join('') + '</tr>' : '';
     $('goal_tab').innerHTML = '<table><tr><th></th>' + idx.map(function (k) { return '<th>' + esc(monShort(d.months[k])) + '</th>'; }).join('') + '</tr>' + savedRow + pvRow +
-      sec('HOW YOU EARN IT') + row('Basic pay', '', 'basic') + row('Bonuses', '', 'bon') + row('Gold / Gold+', '', 'bonG', false, 'sub') + row('Weekly Rising Star', '', 'bonR', false, 'sub') +
+      sec('HOW YOU EARN IT') + row('Basic pay', '', 'basic') + row('Bonuses', '', 'bon') + row('Gold', '', 'bonG1', false, 'sub') + row('Gold+', '', 'bonG2', false, 'sub') + row('Consecutive Rising Star', '', 'bonRC', false, 'sub') + row('Double Rising Star', '', 'bonRD', false, 'sub') +
       row('Finished, not paid out yet', 'learners you have now', 'done') + row('Still in class', 'learners you have now', 'prog', true) +
       row('From PV you plan to submit', 'new learners', 'planc', true) + row('Gross pay', '', 'gross', false, 'tot') +
       sec('WHERE IT GOES') + row('In your bank', '', 'bank', true, 'bank') + row('Into your CPF and fund', '', 'ded', true, 'cpf') + '</table>';
