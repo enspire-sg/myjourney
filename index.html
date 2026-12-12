@@ -501,6 +501,15 @@ button.mi-t{cursor:pointer}.mi-t.z{background:none;color:var(--muted);font-weigh
 .tpw-max{position:absolute;top:0;left:0;font-size:9px;color:var(--muted);font-variant-numeric:tabular-nums}
 .tpw-key{position:absolute;top:0;right:0;font-size:9px;color:var(--muted)}
 .tpw-key i{display:inline-block;width:8px;height:8px;border-radius:2px;margin:0 3px 0 6px;vertical-align:-1px}
+.tpg-card{min-height:0}.tpg-top{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px}.tpg-top b{font-size:15px}.tpg-l4{min-width:92px;text-align:right;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}.tpg-l4 strong{display:block;font-size:20px;color:#fff;line-height:1.1}
+.tpg-rule{margin:2px 0 4px;font-size:11px;line-height:1.35;color:var(--muted)}
+.tpg-t{width:100%;table-layout:fixed;border-collapse:separate;border-spacing:2px;margin-top:4px;font-size:12px;font-variant-numeric:tabular-nums}.tpg-t col.d{width:19%}.tpg-t col.s{width:22%}
+.tpg-t th{font-size:9.5px;font-weight:600;color:var(--muted);text-align:center;padding:0 0 3px;line-height:1.15}
+.tpg-t td{text-align:center;padding:8px 0;border-radius:5px;background:#1a2849;color:#fff;white-space:nowrap;overflow:hidden}.tpg-t td.dt{text-align:left;background:none;padding:2px 0;font-size:11px;color:var(--muted);overflow:visible}
+.tpg-t td.ok{background:#1f4d3a;color:#bff0d6}.tpg-t td.no{background:#3a1f2c;color:#ffb0b0;box-shadow:inset 0 0 0 1px #ff5a5a}.tpg-t td.na{color:var(--muted)}
+.tpg-t tr.cur td.dt{color:var(--gold);font-weight:800}.tpg-t td.st{background:none;padding:2px 0;overflow:visible}
+.tpg-tag{display:inline-block;min-width:44px;box-sizing:border-box;padding:3px 0;border-radius:7px;font-size:10px;font-weight:800;letter-spacing:.3px;color:#fff;background:#2b3558}.tpg-tag.pass{background:#2a7a55}.tpg-tag.miss{background:#a82a2a}.tpg-tag.sofar{background:#3b4a78;color:#cfe0ff}.tpg-tag.nodata{background:#3b4a78;color:var(--muted)}
+@media (min-width:900px){.tpg-top b{font-size:19px}.tpg-l4{font-size:15px;min-width:130px}.tpg-l4 strong{font-size:28px}.tpg-rule{font-size:14px}.tpg-t{font-size:16px}.tpg-t th{font-size:13px}.tpg-t td{padding:11px 0}.tpg-t td.dt{font-size:14px}.tpg-tag{min-width:64px;font-size:13px;padding:4px 0}}
 .tpw-t{width:100%;table-layout:fixed;border-collapse:separate;border-spacing:2px;margin-top:6px;font-size:12px;font-variant-numeric:tabular-nums}
 .tpw-t col.d{width:17%}
 .tpw-t th{font-size:9.5px;font-weight:600;color:var(--muted);text-align:center;padding:0 0 3px;line-height:1.15}
@@ -1427,7 +1436,7 @@ button.mi-t{cursor:pointer}.mi-t.z{background:none;color:var(--muted);font-weigh
   /* Build stamp. iPhone Home Screen apps can keep an old copy of this page for minutes after a
    * publish, so each open compares itself with version.txt (never cached) and reloads once if it is
    * behind. The stamp is also shown under the page so a screenshot says which build it was. */
-  const BUILD='2026-12-12.1';
+  const BUILD='2026-12-12.2';
   (function selfUpdate_(){
     try{
       fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():null;}).then(function(v){
@@ -1656,10 +1665,19 @@ button.mi-t{cursor:pointer}.mi-t.z{background:none;color:var(--muted);font-weigh
     const s=Math.round(ws.reduce((t,w)=>t+(Number(w.pv)||0),0)),d=p.dayPv&&p.dayPv[hlMonth]!==undefined?Math.round(p.dayPv[hlMonth]):null;
     return '<p class="tpw-mo"><b>'+esc(tpwMonth_(hlMonth))+'</b>: '+ws.length+' week'+(ws.length===1?'':'s')+' starting in '+esc(tpwMonth_(hlMonth))+' = '+fmt(s)+' PV'+(d!==null&&d!==s?' (the 6-month table shows '+fmt(d)+': it counts by the day sold)':'')+' <button class="tp-back" type="button" id="tpwClear">Clear</button></p>';
   }
+  function tpgNum_(v,met,t){return v===null||v===undefined?'<td class="na">&ndash;</td>':'<td class="'+(met?'ok':'no')+'">'+tpwN_(v)+'</td>';}
+  function tpgTag_(st){const m={pass:'PASS',miss:'MISS',sofar:'SO FAR',nodata:'NO DATA'};return '<span class="tpg-tag '+esc(st)+'">'+(m[st]||'')+'</span>';}
+  function tpgPv_(g){return '<td class="'+(g.pvMet?'ok':'no')+'">'+(g.pv>=1000?(Math.round(g.pv/100)/10)+'k':fmt(Math.round(g.pv)))+'</td>';}
+  function tpgHtml_(p){
+    const ws=p.weeks.filter(w=>w.gate),ws4=p.weeklyStandard||{last4:{passed:0,of:0,noData:0}},l=ws4.last4,t=ws4.targets||{opps:30,hours:20,pv:1000};
+    const rows=ws.slice(-6).reverse().map(w=>{const g=w.gate;return '<tr class="'+(w.partial?'cur':'')+'"><td class="dt">'+esc(tpwDate_(w.start))+(w.partial?'*':'')+'</td>'+tpgNum_(g.opps,g.oppsMet)+tpgNum_(g.hours,g.hoursMet)+tpgPv_(g)+'<td class="st">'+tpgTag_(g.status)+'</td></tr>';}).join('');
+    const l4=l.of+l.noData>0?'<strong>'+l.passed+' / '+l.of+'</strong>passed, last 4 weeks'+(l.noData?' ('+l.noData+' no data)':''):'<strong>&ndash;</strong>last 4 weeks';
+    return '<section class="card tpg-card"><div class="tpg-top"><b>Weekly standard</b><span class="tpg-l4">'+l4+'</span></div><p class="tpg-rule">Pass = (New opps '+t.opps+'+ AND Hours '+t.hours+'+) OR PV '+fmt(t.pv)+'+ in the Mon&ndash;Sun week.</p><table class="tpg-t"><colgroup><col class="d"><col><col><col><col class="s"></colgroup><thead><tr><th></th><th>Opps /'+t.opps+'</th><th>Hours /'+t.hours+'</th><th>PV /1k</th><th>Week</th></tr></thead><tbody>'+rows+'</tbody></table><p class="tp6-note">Green = met, red = not met. * = this week so far (never a final MISS until Sunday ends). &ndash; = not logged (never counted as 0); with no PV pass and opps or hours missing the week shows NO DATA, not MISS. Hours = IPA done + follow-up hours. Last 4 = weeks passed out of the last 4 closed weeks.</p></section>';
+  }
   function tpwHtml_(p){
     const hl=tpwMonth,chip=tpwChip,chips=[['all','All'],['pv','PV'],['opps','Opps'],['ipa','IPA hrs']].map(c=>'<button class="srcchip" type="button" data-tpw-chip="'+c[0]+'" aria-pressed="'+(chip===c[0])+'">'+c[1]+'</button>').join('');
     const n=p.weeks.length;
-    return '<section class="card tpw-card"><div class="tpw-chips" role="group" aria-label="Measure">'+chips+'</div>'
+    return (p.weeklyStandard?tpgHtml_(p):'')+'<section class="card tpw-card"><div class="tpw-chips" role="group" aria-label="Measure">'+chips+'</div>'
       +tpwChart_(p,chip==='all'?'pv':chip,hl)+'<div class="tpw-facts">'+tpwFacts_(p,chip)+'</div></section>'
       +'<section class="card tpw-card"><b>'+(tpwAll?'All '+n+' weeks':'Last 10 weeks')+', week starting</b>'+tpwMonthLine_(p,hl)+tpwTableHtml_(p,hl)
       +'<button class="btn ghost mini tpw-more" type="button" id="tpwAll">'+(tpwAll?'Show last 10 weeks':'Show all '+n+' weeks')+'</button>'
