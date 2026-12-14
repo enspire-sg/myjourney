@@ -182,11 +182,11 @@
 .ovr .osub{font-size:12px;color:#666;margin-bottom:8px}.ovr .orow{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid #eee;font-size:15px}.ovr .orow small{display:block;font-size:11px;color:#777}
 .ovr .orow b{white-space:nowrap}.ovr .orow b.ok{color:#1b7f3b}.ovr .obar{height:12px;background:#e3e7ee;border-radius:6px;margin:6px 0 3px;overflow:hidden}.ovr .obar i{display:block;height:100%;background:#f0a500}
 .ovr .odrop{background:#f3f7ff;border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:10px 0;font-size:13px}.ovr .odrop input{width:100%;margin:6px 0 2px}
-.ovr .omen{display:grid;grid-template-columns:1.5fr 1fr 1fr;gap:4px;padding:6px 0;border-bottom:1px solid #eee;font-size:14px}.ovr .omen.h{font-size:11px;color:#777}.ovr .omen span:nth-child(n+2){text-align:right}
+.ovr .omen{display:grid;grid-template-columns:1.5fr 1fr 1fr;gap:4px;padding:6px 0;border-bottom:1px solid #eee;font-size:14px}.ovr .omen.h{font-size:11px;color:#777}.ovr .omen span:nth-child(n+2){text-align:right}.ovr .omen small{display:block;font-size:11px;color:#777}.ovr .oinc{font-style:normal;font-size:11px;color:#7a5b00;background:#fff3cd;border-radius:6px;padding:1px 5px;white-space:nowrap}
 .ovr .otot{display:flex;justify-content:space-between;background:#1f3864;color:#fff;font-weight:700;font-size:17px;border-radius:10px;padding:10px 12px;margin-top:8px}
 .ovr .onote{font-size:11px;color:#666;margin-top:8px;line-height:1.35}
 html{scrollbar-gutter:stable}
-@media (min-width:900px){.ovr .otabs button{font-size:16px;padding:9px 0}.ovr .osub,.ovr .odrop{font-size:15px}.ovr .orow{font-size:18px}.ovr .orow small,.ovr .onote{font-size:14px}.ovr .omen{font-size:17px}.ovr .omen.h{font-size:13px}.ovr .otot{font-size:21px}.ovr .tagest{font-size:13px}}
+@media (min-width:900px){.ovr .omen small{font-size:14px}.ovr .oinc{font-size:13px}.ovr .otabs button{font-size:16px;padding:9px 0}.ovr .osub,.ovr .odrop{font-size:15px}.ovr .orow{font-size:18px}.ovr .orow small,.ovr .onote{font-size:14px}.ovr .omen{font-size:17px}.ovr .omen.h{font-size:13px}.ovr .otot{font-size:21px}.ovr .tagest{font-size:13px}}
 </style>
 </head>
 <body>
@@ -347,32 +347,42 @@ function load(key) {
 function ovrCardHtml() {
   var ovr = S.ovr[S.id]; if (!ovr || !ovr.eligible || !ovr.months || !ovr.months.length) return '';
   var sel = S.ovrSel[S.id]; if (!ovr.months.some(function (c) { return c.ym === sel; })) sel = ovr.nowYm;
-  var card = ovr.months.filter(function (c) { return c.ym === sel; })[0] || ovr.months[0];
-  var fin = card.ym < ovr.nowYm, a = S.data && S.data.attrition != null ? S.data.attrition : 0.3;
+  var mo = ovr.months.filter(function (c) { return c.ym === sel; })[0] || ovr.months[0];
+  var fin = mo.ym < ovr.nowYm, a = S.data && S.data.attrition != null ? S.data.attrition : 0.3;
   var dv = S.ovrDrop[S.id] != null ? S.ovrDrop[S.id] : a, ent = ovr.rank === 'ent';
-  var calc = ovrEarn(card, dv, fin), dpct = Math.round(dv * 100);
+  var calc = ovrEarn(mo, dv), card = ovrView(mo, calc.step), dpct = Math.round(dv * 100);
+  var h = '<div class="card ovr" id="ovrCard"><h2>Team overriding (estimate)<span class="tagest">incl. pending</span></h2><div class="otabs">' +
+    ovr.months.map(function (c) { return '<button type="button" data-ym="' + c.ym + '" class="' + (c.ym === mo.ym ? 'on' : '') + '">' + esc(ovrMonthName(c.ym).slice(0, 3)) + '</button>'; }).join('') + '</div>' +
+    '<div class="osub">Plan only, not earned. ' + esc(ovrPaidText(card)) + '</div>' +
+    '<div id="ovrTop">' + ovrTopHtml(card, ent) + '</div>';
+  if (!fin) h += '<div class="odrop"><div>Learners who don\'t finish: <b id="ovrPct">' + dpct + '%</b></div><input type="range" id="ovrSlider" min="0" max="50" step="10" value="' + (Math.round(dpct / 10) * 10) + '" aria-label="Drop-off"><div class="onote" style="margin-top:0">0% to 50%. Only pending PV is reduced. Moves on screen only. Never changes your sheet.</div></div>';
+  h += '<div id="ovrList">' + ovrListHtml(card, calc) + '</div>';
+  h += '<div class="onote">Estimate: completed PV + pending PV after drop-off. Rate x mentee PV x mentee tier (max 45%). Only your direct mentees are shown; their tier is used for the sum but not shown.</div></div>';
+  return h;
+}
+/* the month card plus the chosen step, flattened for display */
+function ovrView(mo, st) {
+  st = st || { rate: 0, ifShiftsRate: null, rateNote: '', ownPv: 0, gpv: null, gpvMore: null };
+  return { ym: mo.ym, paidYm: mo.paidYm, ownTarget: mo.ownTarget, gpvTarget: mo.gpvTarget, ownDone: mo.ownDone, ownPend: mo.ownPend,
+           rate: st.rate, ifShiftsRate: st.ifShiftsRate, rateNote: st.rateNote, ownPv: st.ownPv, gpv: st.gpv, gpvMore: st.gpvMore };
+}
+function ovrTopHtml(card, ent) {
   var rateTxt = card.rate > 0 ? Math.round(card.rate * 100) + '%' : 'Not yet';
   var rateSub = ent ? '40% needs ' + card.gpvTarget.toLocaleString('en-US') + ' Group PV' : 'Qualified Team Leaders: 15% with ' + card.ownTarget.toLocaleString('en-US') + ' PV and 6 booth shifts';
   var note = card.rate > 0 ? '' : (card.ifShiftsRate ? (ent ? 'Reaches ' + Math.round(card.ifShiftsRate * 100) + '% if you hit 6 booth shifts - check with HQ' : card.rateNote) : card.rateNote);
-  var h = '<div class="card ovr" id="ovrCard"><h2>Team overriding<span class="tagest">ESTIMATE</span></h2><div class="otabs">' +
-    ovr.months.map(function (c) { return '<button type="button" data-ym="' + c.ym + '" class="' + (c.ym === card.ym ? 'on' : '') + '">' + esc(ovrMonthName(c.ym).slice(0, 3)) + '</button>'; }).join('') + '</div>' +
-    '<div class="osub">Plan only, not earned. ' + esc(ovrPaidText(card)) + '</div>' +
-    '<div class="orow"><span>Your rate<small>' + esc(rateSub) + (note ? ' · ' + esc(note) : '') + '</small></span><b>' + esc(rateTxt) + '</b></div>' +
-    '<div class="orow"><span>Your own ' + esc(ovrMonthName(card.ym)) + ' PV<small>Need ' + card.ownTarget.toLocaleString('en-US') + (ent ? ' or 6 booth shifts - check with HQ' : ' and 6 booth shifts - check with HQ') + '</small></span><b class="' + (card.ownPv >= card.ownTarget ? 'ok' : '') + '">' + card.ownPv.toLocaleString('en-US') + (card.ownPv >= card.ownTarget ? ' ✓' : '') + '</b></div>';
+  var h = '<div class="orow"><span>Your rate<small>' + esc(rateSub) + (note ? ' · ' + esc(note) : '') + '</small></span><b>' + esc(rateTxt) + '</b></div>' +
+    '<div class="orow"><span>Your own ' + esc(ovrMonthName(card.ym)) + ' PV <em class="oinc">incl. pending</em><small>' + card.ownDone.toLocaleString('en-US') + ' done + ' + card.ownPend.toLocaleString('en-US') + ' pending · Need ' + card.ownTarget.toLocaleString('en-US') + (ent ? ' or 6 booth shifts - check with HQ' : ' and 6 booth shifts - check with HQ') + '</small></span><b class="' + (card.ownPv >= card.ownTarget ? 'ok' : '') + '">' + card.ownPv.toLocaleString('en-US') + (card.ownPv >= card.ownTarget ? ' ✓' : '') + '</b></div>';
   if (ent) {
-    h += '<div class="orow" style="border:0;padding-bottom:0"><span>Group PV</span><b>' + card.gpv.toLocaleString('en-US') + ' of ' + card.gpvTarget.toLocaleString('en-US') + '</b></div>' +
+    h += '<div class="orow" style="border:0;padding-bottom:0"><span>Group PV <em class="oinc">incl. pending</em></span><b>' + card.gpv.toLocaleString('en-US') + ' of ' + card.gpvTarget.toLocaleString('en-US') + '</b></div>' +
       '<div class="obar"><i style="width:' + Math.min(100, Math.round(card.gpv / card.gpvTarget * 100)) + '%"></i></div>' +
       (ovrMoreText(card) ? '<div class="onote" style="margin-top:2px">' + esc(ovrMoreText(card)) + '</div>' : '');
   }
-  if (!fin) h += '<div class="odrop"><div>Learners who don\'t finish: <b id="ovrPct">' + dpct + '%</b></div><input type="range" id="ovrSlider" min="0" max="50" step="1" value="' + dpct + '" aria-label="Drop-off"><div class="onote" style="margin-top:0">0% to 50%. Moves on screen only. Never changes your sheet.</div></div>';
-  h += '<div id="ovrList">' + ovrListHtml(card, calc) + '</div>';
-  h += '<div class="onote">Estimate: rate x mentee PV x mentee tier (max 45%). Uses their current tier. Only your direct mentees are shown; their tier is used for the sum but not shown.</div></div>';
   return h;
 }
 function ovrListHtml(card, calc) {
-  var h = '<div class="omen h"><span>Mentee</span><span>PV</span><span>You earn</span></div>';
-  if (!calc.rows.length) h += '<div class="onote">No completed PV from your direct mentees for ' + esc(ovrMonthName(card.ym)) + ' yet.</div>';
-  calc.rows.forEach(function (m) { h += '<div class="omen"><span>' + esc(m.name) + '</span><span>' + m.pv.toLocaleString('en-US') + '</span><span>' + esc(money(m.earn)) + '</span></div>'; });
+  var h = '<div class="omen h"><span>Mentee</span><span>PV (done + pending)</span><span>You earn</span></div>';
+  if (!calc.rows.length) h += '<div class="onote">No PV from your direct mentees for ' + esc(ovrMonthName(card.ym)) + ' yet.</div>';
+  calc.rows.forEach(function (m) { h += '<div class="omen"><span>' + esc(m.name) + '</span><span>' + m.pv.toLocaleString('en-US') + (m.pend > 0 ? '<small>' + m.done.toLocaleString('en-US') + ' done + ' + Math.round(m.pend * (1 - calc.step.drop)).toLocaleString('en-US') + ' pending</small>' : '') + '</span><span>' + esc(money(m.earn)) + '</span></div>'; });
   return h + '<div class="otot"><span>Estimate</span><span>' + esc(money(calc.total)) + '</span></div>';
 }
 function wireOvr() {
@@ -383,7 +393,8 @@ function wireOvr() {
     S.ovrDrop[S.id] = (+sl.value) / 100;   // screen only: never sent anywhere, never saved
     var ovr = S.ovr[S.id], sel = S.ovrSel[S.id]; if (!ovr.months.some(function (x) { return x.ym === sel; })) sel = ovr.nowYm;
     var card = ovr.months.filter(function (x) { return x.ym === sel; })[0];
-    $('ovrPct').textContent = sl.value + '%'; $('ovrList').innerHTML = ovrListHtml(card, ovrEarn(card, S.ovrDrop[S.id], card.ym < ovr.nowYm));
+    var calc = ovrEarn(card, S.ovrDrop[S.id]), v = ovrView(card, calc.step);
+    $('ovrPct').textContent = sl.value + '%'; $('ovrTop').innerHTML = ovrTopHtml(v, ovr.rank === 'ent'); $('ovrList').innerHTML = ovrListHtml(v, calc);
   };
 }
 function loadOvr(key) {
@@ -478,22 +489,33 @@ function nextStep(o) {
 }
 // NEXTSTEP-END
 // OVR-BEGIN (pure; tested by tests/overriding.test.js, which extracts this block)
-/* Team overriding ESTIMATE. card = one month of the loadOverriding payload { ym, paidYm, rate, mentees:[{name, pv, w}] ... }.
-   w = mentee PV x min(mentee tier, 45%) worked out on the server; the tier itself never reaches the page.
-   You earn = rate x w x (1 - drop-off). drop-off is a screen-only slider and is never saved. */
-function ovrEarn(card, drop, finished) {
-  var f = finished ? 1 : 1 - Math.min(0.5, Math.max(0, Number(drop) || 0)), rows = [], total = 0;
-  (card.mentees || []).forEach(function (m) {
-    var earn = Math.round(card.rate * m.w * f);
-    rows.push({ name: m.name, pv: Math.round(m.pv * f), earn: earn }); total += earn;
-  });
-  return { rows: rows, total: total };
+/* Team overriding ESTIMATE. card = one month of the loadOverriding payload { ym, paidYm, ownDone, ownPend, mentees:[{name, done, pend}],
+   steps:[{drop, rate, ownPv, gpv, earns[]}] }. Expected PV = completed + pending x (1 - drop-off); completed is never reduced.
+   The server works out rate, own PV, Group PV and "You earn" for every drop-off step (0..50% by 10) with the mentee tiers, which never
+   reach the page. The slider only picks the nearest step. ovrExpected is the same formula as ovrExpected_ in Overriding.gs (tests prove parity). */
+function ovrExpected(done, pend, drop) {
+  var d = Math.min(0.5, Math.max(0, Number(drop) || 0));
+  return Math.max(0, Number(done) || 0) + Math.max(0, Number(pend) || 0) * (1 - d);
 }
-/* { payYm: dollars } for the goal planner: the month-M estimate lands in M+2. */
-function ovrByPay(ovr, drop, nowYm) {
+function ovrStep(card, drop) {
+  var best = null, d = Math.min(0.5, Math.max(0, Number(drop) || 0));
+  (card.steps || []).forEach(function (s) { if (!best || Math.abs(s.drop - d) < Math.abs(best.drop - d) - 1e-9) best = s; });
+  return best;
+}
+function ovrEarn(card, drop) {
+  var st = ovrStep(card, drop), rows = [], total = 0;
+  if (!st) return { step: null, rows: rows, total: 0 };
+  (card.mentees || []).forEach(function (m, i) {
+    var earn = st.earns[i] || 0;
+    rows.push({ name: m.name, pv: Math.round(ovrExpected(m.done, m.pend, st.drop)), done: m.done, pend: m.pend, earn: earn }); total += earn;
+  });
+  return { step: st, rows: rows, total: total };
+}
+/* { payYm: dollars } for the goal planner: the month-M estimate lands in M+2. Uses the sheet's own drop-off (a). */
+function ovrByPay(ovr, a) {
   var out = {};
   if (!ovr || !ovr.eligible) return out;
-  (ovr.months || []).forEach(function (c) { out[c.paidYm] = (out[c.paidYm] || 0) + ovrEarn(c, drop, c.ym < nowYm).total; });
+  (ovr.months || []).forEach(function (c) { out[c.paidYm] = (out[c.paidYm] || 0) + ovrEarn(c, a).total; });
   return out;
 }
 var OVR_MN = ['January','February','March','April','May','June','July','August','September','October','November','December'];
@@ -836,7 +858,7 @@ function wireGoal() {
     var pvx = basePv.slice(), ed = S.edit[S.id] || {};
     if (withEdits) Object.keys(ed).forEach(function (k) { pvx[+k] = moneyNum(ed[k]); });
     var nowYm = cur >= 0 ? (d.months[cur].ym || 0) : 0;
-    return { r: r, months: d.months, ent: d.ent, a: g.a, d: dd, pv: pvx, base: basePv, cur: cur, cursub: cursub, today: new Date(), ovrBy: ovrByPay(S.ovr[S.id], dd, nowYm) };
+    return { r: r, months: d.months, ent: d.ent, a: g.a, d: dd, pv: pvx, base: basePv, cur: cur, cursub: cursub, today: new Date(), ovrBy: ovrByPay(S.ovr[S.id], g.a) };
   };
   var weeks = function (v) { return Math.max(50, Math.round(v / 4.33 / 50) * 50); };
   var cache = null;
