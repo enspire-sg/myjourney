@@ -354,7 +354,7 @@ function ovrCardHtml() {
   var mo = ovr.months.filter(function (c) { return c.ym === sel; })[0] || ovr.months[0];
   var fin = mo.ym < ovr.nowYm, a = S.data && S.data.attrition != null ? S.data.attrition : 0.3;
   var dv = S.ovrDrop[S.id] != null ? S.ovrDrop[S.id] : a, ent = ovr.rank === 'ent';
-  var calc = ovrEarn(mo, dv), card = ovrView(mo, calc.step), dpct = Math.round(dv * 100);
+  var calc = ovrEarn(mo, dv), card = ovrView(mo, calc.step, !fin), dpct = Math.round(dv * 100);
   var h = '<div class="card ovr" id="ovrCard"><h2>Team overriding (estimate)<span class="tagest">incl. pending</span></h2><div class="otabs">' +
     ovr.months.map(function (c) { return '<button type="button" data-ym="' + c.ym + '" class="' + (c.ym === mo.ym ? 'on' : '') + '">' + esc(ovrMonthName(c.paidYm).slice(0, 3)) + '</button>'; }).join('') + '</div>' +
     '<div class="osub">Plan only, not earned. ' + esc(ovrPaidText(card)) + ' (tabs show the month the money is paid)</div>' +
@@ -365,17 +365,18 @@ function ovrCardHtml() {
   return h;
 }
 /* the month card plus the chosen step, flattened for display */
-function ovrView(mo, st) {
+function ovrView(mo, st, open) {
   st = st || { rate: 0, ifShiftsRate: null, rateNote: '', ownPv: 0, gpv: null, gpvMore: null };
-  return { ym: mo.ym, paidYm: mo.paidYm, ownTarget: mo.ownTarget, gpvTarget: mo.gpvTarget, ownDone: mo.ownDone, ownPend: mo.ownPend,
+  return { ym: mo.ym, paidYm: mo.paidYm, ownTarget: mo.ownTarget, gpvTarget: mo.gpvTarget, ownDone: mo.ownDone, ownPend: mo.ownPend, shifts: mo.shifts == null ? null : mo.shifts, open: !!open,
            rate: st.rate, ifShiftsRate: st.ifShiftsRate, rateNote: st.rateNote, ownPv: st.ownPv, gpv: st.gpv, gpvMore: st.gpvMore };
 }
 function ovrTopHtml(card, ent) {
   var rateTxt = card.rate > 0 ? Math.round(card.rate * 100) + '%' : 'Not yet';
   var rateSub = ent ? '40% needs ' + card.gpvTarget.toLocaleString('en-US') + ' Group PV' : 'Qualified Team Leaders: 15% with ' + card.ownTarget.toLocaleString('en-US') + ' PV and 6 booth shifts';
-  var note = card.rate > 0 ? '' : (card.ifShiftsRate ? (ent ? 'Reaches ' + Math.round(card.ifShiftsRate * 100) + '% if you hit 6 booth shifts - check with HQ' : card.rateNote) : card.rateNote);
+  var note = card.rate > 0 ? '' : (card.ifShiftsRate ? (ent && card.shifts == null ? 'Reaches ' + Math.round(card.ifShiftsRate * 100) + '% if you hit 6 booth shifts - check with HQ' : card.rateNote) : card.rateNote);
   var h = '<div class="orow"><span>Your rate<small>' + esc(rateSub) + (note ? ' · ' + esc(note) : '') + '</small></span><b>' + esc(rateTxt) + '</b></div>' +
-    '<div class="orow"><span>Your own ' + esc(ovrMonthName(card.ym)) + ' PV <em class="oinc">incl. pending</em><small>' + card.ownDone.toLocaleString('en-US') + ' done + ' + card.ownPend.toLocaleString('en-US') + ' pending · Need ' + card.ownTarget.toLocaleString('en-US') + (ent ? ' or 6 booth shifts - check with HQ' : ' and 6 booth shifts - check with HQ') + '</small></span><b class="' + (card.ownPv >= card.ownTarget ? 'ok' : '') + '">' + card.ownPv.toLocaleString('en-US') + (card.ownPv >= card.ownTarget ? ' ✓' : '') + '</b></div>';
+    '<div class="orow"><span>Your own ' + esc(ovrMonthName(card.ym)) + ' PV <em class="oinc">incl. pending</em><small>' + card.ownDone.toLocaleString('en-US') + ' done + ' + card.ownPend.toLocaleString('en-US') + ' pending · Need ' + card.ownTarget.toLocaleString('en-US') + (card.shifts == null ? (ent ? ' or 6 booth shifts - check with HQ' : ' and 6 booth shifts - check with HQ') : (ent ? ' or 6 booth shifts' : ' and 6 booth shifts')) + '</small></span><b class="' + (card.ownPv >= card.ownTarget ? 'ok' : '') + '">' + card.ownPv.toLocaleString('en-US') + (card.ownPv >= card.ownTarget ? ' ✓' : '') + '</b></div>';
+  if (card.shifts != null) { var shOk = card.shifts >= 6; h += '<div class="orow"><span>Booth shifts (2+ points each)' + (card.open ? '<small>' + (shOk ? 'Counted so far this month' : 'So far this month, not final') + '</small>' : '') + '</span><b class="' + (shOk ? 'ok' : '') + '">' + card.shifts + ' of 6' + (shOk ? ' \u2713' : '') + '</b></div>'; }
   if (ent) {
     h += '<div class="orow" style="border:0;padding-bottom:0"><span>Group PV <em class="oinc">incl. pending</em></span><b>' + card.gpv.toLocaleString('en-US') + ' of ' + card.gpvTarget.toLocaleString('en-US') + '</b></div>' +
       '<div class="obar"><i style="width:' + Math.min(100, Math.round(card.gpv / card.gpvTarget * 100)) + '%"></i></div>' +
@@ -397,7 +398,7 @@ function wireOvr() {
     S.ovrDrop[S.id] = (+sl.value) / 100;   // screen only: never sent anywhere, never saved
     var ovr = S.ovr[S.id], sel = S.ovrSel[S.id]; if (!ovr.months.some(function (x) { return x.ym === sel; })) sel = ovr.nowYm;
     var card = ovr.months.filter(function (x) { return x.ym === sel; })[0];
-    var calc = ovrEarn(card, S.ovrDrop[S.id]), v = ovrView(card, calc.step);
+    var calc = ovrEarn(card, S.ovrDrop[S.id]), v = ovrView(card, calc.step, true);
     $('ovrPct').textContent = sl.value + '%'; $('ovrTop').innerHTML = ovrTopHtml(v, ovr.rank === 'ent'); $('ovrList').innerHTML = ovrListHtml(v, calc);
   };
 }
