@@ -757,6 +757,7 @@ button.mi-t{cursor:pointer}.mi-t.z{background:none;color:var(--muted);font-weigh
     <section class="card">
       <div class="row"><div class="eyebrow">Pipeline</div><div class="spacer"></div><button class="btn ghost mini" id="pipeBack" type="button">&larr; My journey</button></div>
       <p class="muted small hidden" id="pipePreviewNote"></p>
+      <p class="muted small hidden" id="pipeLiveNote" role="status" aria-live="polite"></p>
       <div class="row" style="margin-top:12px" id="pipeTabs" role="group" aria-label="Pipeline">
         <button class="srcchip" type="button" aria-pressed="true" data-ptab="opp">My Client</button>
         <button class="srcchip" type="button" aria-pressed="false" data-ptab="follow">Follow up</button>
@@ -1338,7 +1339,7 @@ button.mi-t{cursor:pointer}.mi-t.z{background:none;color:var(--muted);font-weigh
       }
     });
   }
-  let ownPipelineTab=false, ownPreviewTab=false, ownIpoTab=false, ownSetterTab=false, pipeData=null;
+  let ownPipelineTab=false, ownPreviewTab=false, ownIpoTab=false, ownSetterTab=false, pipeData=null, pipeLive=false, pipeSeq=0, pipeFetching=false, pipeFetchKey='', pipeQuiet_=false;
   let pipeTab='opp', pipeOpp=null, pipeOutcome='', pipeCourse='';
   let fuData=null, fuLoading=false, fuError='', fuBusy=false, fuSeq=0, fuFromCache=false;
   let weekData=null, weekLoading=false, weekError='', weekSeq=0;
@@ -1447,7 +1448,7 @@ button.mi-t{cursor:pointer}.mi-t.z{background:none;color:var(--muted);font-weigh
   /* Build stamp. iPhone Home Screen apps can keep an old copy of this page for minutes after a
    * publish, so each open compares itself with version.txt (never cached) and reloads once if it is
    * behind. The stamp is also shown under the page so a screenshot says which build it was. */
-  const BUILD='2026-12-13.3';
+  const BUILD='2026-12-14.1';
   (function selfUpdate_(){
     try{
       fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():null;}).then(function(v){
@@ -1794,7 +1795,7 @@ button.mi-t{cursor:pointer}.mi-t.z{background:none;color:var(--muted);font-weigh
   function irUpdated_(ms){ return 'Updated '+tpClock_(ms); }
   function irFailed_(ms){ return 'Could not refresh - showing '+tpClock_(ms)+' copy'; }
   /* Forget what is held in memory too, so nothing shows for the next person who signs in on the same page. */
-  function irMemReset_(){ try{ sbData=null; setterNames_=null; ipoPayload=null; ipoIc=''; ipaPerformanceData=null; ipaReportData=null; appealData=null; fuData=null; fuFromCache=false; pipeData=null; pipeOpp=null; board=null; boardCopy=false; boardBusy=false; learnerData=null; learnerKey=null; }catch(e){} }
+  function irMemReset_(){ try{ sbData=null; setterNames_=null; ipoPayload=null; ipoIc=''; ipaPerformanceData=null; ipaReportData=null; appealData=null; fuData=null; fuFromCache=false; pipeData=null; pipeLive=false; pipeSeq++; pipeFetching=false; pipeOpp=null; board=null; boardCopy=false; boardBusy=false; learnerData=null; learnerKey=null; }catch(e){} }
   function irOppsCopy_(d){ return {items:(d.items||[]).map(function(o){ return {id:'',client:o.client,lead:o.lead,source:o.source,last:o.last,next:o.next,days:o.days,needs:o.needs,stale:o.stale,isNew:o.isNew,overdue:o.overdue}; }),counts:d.counts,more:d.more,today:d.today}; }
   function tpViewingMsg_(){ if(tpPayload&&tpPayload.viewingAs)msg($('tpMsg'),'Viewing as '+tpPayload.viewingAs.name+' \u2014 this is what they see.','info'); }
   async function loadTeamPerformance_(){msg($('tpMsg'),'','');loadKukupTeam_();tpPicker_();
@@ -2642,25 +2643,46 @@ function titleHtml(it){ if(guideIndex[it.id])return '<a href="#" data-guide="'+e
   /* The payload is cached, so it has to be keyed on WHOSE pipeline it holds. Without that,
    * entering or leaving a preview showed the previous person's leads - which is the bug this
    * whole change exists to fix, one layer up. */
+  /* OPEN INSTANTLY (14 Dec 2026). The panel paints at once from what the phone already knows; the server answer
+   * (getPipeline / getPipelineAs) is fetched in the background and merged in. Until it lands and says allowed:true,
+   * every write on this panel stays off (pipeOwnLive_). The sources / outcomes lists are constants here
+   * (OPP_SOURCES, FU_CHOICES) - KEEP IN SYNC with PIPELINE_SOURCES / PIPELINE_OUTCOMES in Pipeline.gs. Nothing about the
+   * pipeline payload is cached (My Client form, week bar, journal); only the Follow-up list has its per-phone saved copy. */
   async function openPipeline(){
     showPanel('pipeline');
     const want=viewAs?String(viewAs.id):'';
     const have=pipeData?String((pipeData.preview&&pipeData.preview.id)||''):null;
     if(!pipeData||have!==want){
-      pipeData=null; pipeOpp=null; pipeTab='opp';
+      pipeData=null; pipeLive=false; pipeOpp=null; pipeTab='opp';
       weekData=null; weekError=''; weekLoading=false; weekSeq++; $('pipeWeekSlot').innerHTML='';
       fuData=null; fuFromCache=false; irFresh_('fuFresh',''); fuError=''; fuClean=false; fuDirty=false; $('fuListSlot').innerHTML=''; $('fuSlot').innerHTML='';
-      const note=$('pipePreviewNote');
-      note.classList.remove('hidden'); note.textContent='Loading\u2026';
-      try{ pipeData=want?await run('getPipelineAs',token,want):await run('getPipeline',token); }
-      catch(e){ note.textContent=e.message; return; }
+      if(pipeFetching&&pipeFetchKey!==want){ pipeSeq++; pipeFetching=false; }
     }
     renderPipeline();
+    if(pipeLive||(pipeFetching&&pipeFetchKey===want))return;
+    const seq=++pipeSeq; pipeFetching=true; pipeFetchKey=want; pipeLiveNote_('');
+    let r;
+    try{ r=want?await run('getPipelineAs',token,want):await run('getPipeline',token); }
+    catch(e){ if(seq!==pipeSeq)return; pipeFetching=false; pipeLiveNote_(String((e&&e.message)||'Could not check your pipeline.')+' Saving is off until it loads.',()=>{ openPipeline(); }); pipeShow(); return; }
+    if(seq!==pipeSeq||want!==(viewAs?String(viewAs.id):''))return;     /* signed out, or a different person is open now: drop it */
+    pipeFetching=false; pipeData=r; pipeLive=!!(r&&r.allowed===true);
+    if(!pipeLive)pipeLiveNote_(want?'The pipeline is not open for this person.':OPP_NOT_ON_);
+    pipeQuiet_=true; try{ renderPipeline(); } finally{ pipeQuiet_=false; }
   }
+  /* The one test every write on this panel asks: live answer in, it says allowed, it is MY pipeline (not a preview). */
+  function pipeOwnLive_(){ return pipeLive&&!viewAs&&!(pipeData&&pipeData.preview); }
+  function pipePv_(){ const p=pipeData&&pipeData.preview; if(p)return p; return viewAs?{id:String(viewAs.id),name:String(viewAs.name||'')}:null; }
+  function pipeLiveNote_(text,retry){
+    const n=$('pipeLiveNote'); if(!n)return;
+    if(!text){ n.classList.add('hidden'); n.innerHTML=''; return; }
+    n.classList.remove('hidden'); n.innerHTML=esc(text)+(retry?' <button class="btn secondary mini" type="button" id="pipeLiveRetry">Retry</button>':'');
+    if(retry)$('pipeLiveRetry').onclick=retry;
+  }
+  function pipeSyncWrite_(){ const b=$('oppSubmit'); if(b)b.disabled=oppBusy||!pipeOwnLive_(); }
   /* A preview is read-only. Every write resolves its person from the session, so a Save here would
    * land on the viewer's own pipeline - the controls go rather than leaving that trap open. */
   function pipeApplyPreview(){
-    const pv=(pipeData&&pipeData.preview)||null;
+    const pv=pipePv_();
     const note=$('pipePreviewNote');
     note.textContent=pv?('Read-only \u2014 this is '+pv.name+'\u2019s pipeline.'):'';
     note.classList.toggle('hidden',!pv);
@@ -2674,7 +2696,7 @@ function titleHtml(it){ if(guideIndex[it.id])return '<a href="#" data-guide="'+e
    * Every sentence on this panel that says "you" or "your" is wrong in a preview: the viewer
    * cannot add a lead for somebody else, and the leads being counted are not theirs. One helper so
    * the three empty states and the tab subtitle cannot drift apart on it. */
-  function pipeWho(){ const pv=(pipeData&&pipeData.preview)||null; return pv?pv.name:''; }
+  function pipeWho(){ const pv=pipePv_(); return pv?pv.name:''; }
   /* What each tab feeds in Notion. People should be able to learn where their typing lands without
    * the buttons having to carry database names. */
   function pipeTabNote(){
@@ -2686,7 +2708,7 @@ function titleHtml(it){ if(guideIndex[it.id])return '<a href="#" data-guide="'+e
       :'Your Sales Journal in Notion, filled in for you.';
   }
   function pipeShow(){
-    const pv=!!(pipeData&&pipeData.preview);
+    const pv=!!pipePv_();
     $('pipeOppAddCard').classList.toggle('hidden',pipeTab!=='opp');
     if(pipeTab==='opp')oppInit();
     $('pipeOppsCard').classList.toggle('hidden',pipeTab!=='follow'||!!pipeOpp||fuClean);
@@ -2697,6 +2719,7 @@ function titleHtml(it){ if(guideIndex[it.id])return '<a href="#" data-guide="'+e
     [...document.querySelectorAll('[data-ptab]')].forEach(b=>{
       b.setAttribute('aria-pressed',b.dataset.ptab===pipeTab?'true':'false'); });
     $('pipeTabNote').textContent=pipeTabNote();
+    pipeSyncWrite_();
     if(pipeTab==='follow'&&!pv&&!fuData&&!fuLoading)loadFollow();
     if(pipeTab==='week'&&!weekData&&!weekLoading&&!weekError)loadWeek();
   }
@@ -2721,7 +2744,7 @@ function titleHtml(it){ if(guideIndex[it.id])return '<a href="#" data-guide="'+e
     if(retry)$('pipeWeekRetry').onclick=retry;
   }
   async function loadWeek(){
-    const seq=++weekSeq, pv=(pipeData&&pipeData.preview)||null;
+    const seq=++weekSeq, pv=pipePv_();
     weekLoading=true; weekError=''; renderWeek();
     try{ const r=pv?await run('getMyWeekAs',token,String(pv.id)):await run('getMyWeek',token); if(seq!==weekSeq)return; weekData=r||{status:'missing'}; }
     catch(e){ if(seq!==weekSeq)return; weekData=null; weekError=String(e&&e.message||'Could not load this week from Notion. Check your connection and tap Retry.'); }
@@ -2842,7 +2865,7 @@ function titleHtml(it){ if(guideIndex[it.id])return '<a href="#" data-guide="'+e
     const c=fuCounts(), p=fuPlan_(fuData.items,fuData.today||fuTodaySgt_(),fuFilter,fuQuery), vis=p.rows;
     $('fuHead').textContent='Follow up \u00b7 '+fuData.items.length+(fuData.more?'+':'')+' open';
     note.textContent='Tap Status to update one.';
-    $('fuBanner').innerHTML=c.stale>0?'<div class="fu-banner">'+esc(c.stale)+' old leads (open 60+ days). Close them in one go?<button class="btn secondary block" id="fuCleanBtn" type="button"'+(fuFromCache?' disabled':'')+'>Clean up</button></div>':'';
+    $('fuBanner').innerHTML=c.stale>0?'<div class="fu-banner">'+esc(c.stale)+' old leads (open 60+ days). Close them in one go?<button class="btn secondary block" id="fuCleanBtn" type="button"'+(fuFromCache||!pipeOwnLive_()?' disabled':'')+'>Clean up</button></div>':'';
     if($('fuCleanBtn'))$('fuCleanBtn').onclick=openClean;
     const shown=vis.slice(0,fuShown);
     if(!vis.length){ box.innerHTML='<p class="muted" style="padding:14px 0;font-size:17px">'+(fuQuery.trim()?'No client matches that name.':'Nothing here.')+'</p>'; }
@@ -2854,7 +2877,7 @@ function titleHtml(it){ if(guideIndex[it.id])return '<a href="#" data-guide="'+e
         bits.push(o.last?'last follow-up '+esc(fuDay(o.last)):'not followed up yet');
         const head=r.bucket!==prev?'<div class="fu-sec">'+esc(FU_HEADS[r.bucket])+'</div>':''; prev=r.bucket;
         return head+'<div class="fu-card"><div class="fu-top"><b class="fu-name">'+esc(o.client)+'</b><span class="fu-when '+w[1]+'">'+esc(w[0])+'</span></div><small class="fu-sub">'+bits.join(' \u00b7 ')+'</small>'
-          +'<button class="btn secondary fu-status" type="button" data-fu="'+esc(o.id)+'"'+(fuFromCache?' disabled':'')+'>Status</button></div>';
+          +'<button class="btn secondary fu-status" type="button" data-fu="'+esc(o.id)+'"'+(fuFromCache||!pipeOwnLive_()?' disabled':'')+'>Status</button></div>';
       }).join('');
     }
     [...document.querySelectorAll('[data-fu]')].forEach(b=>{ b.onclick=()=>openFollowUp(b.dataset.fu); });
@@ -2872,7 +2895,7 @@ function titleHtml(it){ if(guideIndex[it.id])return '<a href="#" data-guide="'+e
   function cleanItems(){ return ((fuData&&fuData.items)||[]).filter(o=>o.stale); }
   function cleanSelected(){ return cleanItems().filter(o=>fuSel[o.id]); }
   function openClean(){
-    if(viewAs||fuBusy||fuFromCache)return;
+    if(viewAs||fuBusy||fuFromCache||!pipeOwnLive_())return;
     fuClean=true; fuStep='pick'; fuSel={}; fuLeft=[]; cleanItems().forEach(o=>{ fuSel[o.id]=true; });
     $('fuCleanSlot').innerHTML=''; pipeShow(); renderClean(); window.scrollTo(0,0);
   }
@@ -2904,7 +2927,7 @@ function titleHtml(it){ if(guideIndex[it.id])return '<a href="#" data-guide="'+e
     runClose(cleanSelected().map(o=>o.id));
   };
   async function runClose(ids){
-    if(fuBusy||!ids.length||fuFromCache)return;
+    if(fuBusy||!ids.length||fuFromCache||!pipeOwnLive_())return;
     irDrop_('opps'); fuBusy=true; renderClean();
     let closed=0, skipped=0, failed=0, left=[], err='';
     for(let i=0;i<ids.length;i+=FU_CLEAN_CHUNK){
@@ -2935,7 +2958,7 @@ function titleHtml(it){ if(guideIndex[it.id])return '<a href="#" data-guide="'+e
     fuSlotShow('fuCleanSlot','bad','Not all closed','Closed '+closed+'. '+failed+' not closed'+(err?' ('+err+')':'')+'. Tap Retry to close the rest.',()=>{ $('fuCleanSlot').innerHTML=''; runClose(fuLeft.slice()); });
   }
   function openFollowUp(id){
-    if(fuFromCache||fuBusy)return;
+    if(fuFromCache||fuBusy||!pipeOwnLive_())return;
     pipeOpp=((fuData&&fuData.items)||[]).filter(o=>o.id===id)[0]||null;
     if(!pipeOpp)return;
     pipeOutcome=null; pipeCourse='';
@@ -3105,7 +3128,7 @@ function titleHtml(it){ if(guideIndex[it.id])return '<a href="#" data-guide="'+e
     fuSlotShow('fuSlot','bad','Not saved',String(en.error||'The server did not accept it.')+' Fix it, then tap Save again.');
   }
   function saveStatus(){
-    if(viewAs||fuFromCache||!pipeOpp||pipeOutcome===null)return;
+    if(viewAs||fuFromCache||!pipeOwnLive_()||!pipeOpp||pipeOutcome===null)return;
     const opp=pipeOpp, chosen=pipeOutcome;
     if(chosen==='Signed'&&!(Number($('pipeFuPv').value)>0)){ fuSlotShow('fuSlot','bad','Not saved','Type the PV for the sign-up.'); return; }
     if(!$('pipeFuDate').value){ fuSlotShow('fuSlot','bad','Not saved','Pick the date you followed up.'); return; }
@@ -3256,13 +3279,14 @@ function titleHtml(it){ if(guideIndex[it.id])return '<a href="#" data-guide="'+e
     [...document.querySelectorAll('[data-osrc]')].forEach(b=>{ b.onclick=()=>{ oppSrc=b.dataset.osrc; renderOppSources(); }; });
   }
   function oppInit(){
-    renderOppSources(); oppTallyLoad(); oppWeekLoad();
+    renderOppSources(); if(!pipeQuiet_){ oppTallyLoad(); oppWeekLoad(); }
     const today=(pipeData&&pipeData.today)||new Date(Date.now()+8*3600e3).toISOString().slice(0,10);
     if(!$('oppDate').value)$('oppDate').value=today; $('oppDate').max=today;
   }
   function oppNoteMsg_(r,notes){ return (notes&&r&&r.noteSaved===false)?' The client is saved, but the note was not saved (no Remark/Notes box in your Notion list).':''; }
   $('oppSubmit').onclick=async()=>{
     if(viewAs||oppBusy)return;
+    if(!pipeOwnLive_()){ oppShow('bad','Not saved yet','Still checking that My Client is open for you. Try again in a moment.'); return; }
     oppWaClear_();
     const name=$('oppName').value.trim(), phone=$('oppPhone').value, date=$('oppDate').value, src=oppSrc, notes=$('oppNotes').value.trim().slice(0,1900);
     if(name.length<2){ oppShow('bad','Not saved','Type the client\u2019s name.'); return; }
@@ -3288,7 +3312,7 @@ function titleHtml(it){ if(guideIndex[it.id])return '<a href="#" data-guide="'+e
         if(early)oppNotSaved_(true,name,'bad',OPP_NOT_ON_); else oppShow('bad','Not saved yet',OPP_NOT_ON_);
       }else{ oppNotSaved_(early,name,'bad','No confirmation from the server. Tap My Client to try again.'); }
     }catch(e){ if(/not switched on/i.test(String(e&&e.message||e))){ if(early)oppNotSaved_(true,name,'bad',OPP_NOT_ON_); else oppShow('bad','Not saved yet',OPP_NOT_ON_); } else oppNotSaved_(early,name,'bad',String(e&&e.message||e)+' Tap My Client to try again.'); }
-    finally{ oppBusy=false; $('oppSubmit').disabled=false; oppTallyLoad(); }
+    finally{ oppBusy=false; pipeSyncWrite_(); oppTallyLoad(); }
   };
   $('pipeReflectSave').onclick=async()=>{
     if(viewAs)return;
