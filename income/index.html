@@ -183,10 +183,14 @@
 .ovr .orow b{white-space:nowrap}.ovr .orow b.ok{color:#1b7f3b}.ovr .obar{height:12px;background:#e3e7ee;border-radius:6px;margin:6px 0 3px;overflow:hidden}.ovr .obar i{display:block;height:100%;background:#f0a500}
 .ovr .odrop{background:#f3f7ff;border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:10px 0;font-size:13px}.ovr .odrop input{width:100%;margin:6px 0 2px}
 .ovr .omen{display:grid;grid-template-columns:1fr 1.7fr .7fr;gap:4px;padding:6px 0;border-bottom:1px solid #eee;font-size:14px}.ovr .omen.h{font-size:11px;color:#777}.ovr .omen span:nth-child(n+2){text-align:right}.ovr .omen small{display:block;font-size:11px;color:#777}.ovr .oinc{font-style:normal;font-size:11px;color:#7a5b00;background:#fff3cd;border-radius:6px;padding:1px 5px;white-space:nowrap}
+.tcard{padding:14px}.tbig{background:#1f3864;color:#fff;border-radius:14px;padding:14px 16px;margin-bottom:6px}.tbig .tl{font-size:14px;opacity:.9}.tbig .tv{font-size:44px;font-weight:800;line-height:1.1}.tbig .ts{font-size:14px;margin-top:6px;opacity:.95}
+.trow{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid #eee;font-size:16px}.trow small{display:block;font-size:12px;color:#777;margin-top:2px}.trow b{white-space:nowrap}.trow.est{color:#7a5b00}
+.tcard .pc{display:inline-block;font-size:11px;padding:2px 8px;border-radius:8px;font-weight:700;margin-left:4px;vertical-align:middle}.tcard .pc.g{background:#e6f4ea;color:#14532d}.tcard .pc.y{background:#fff3cd;color:#7a5b00}
+.tcard .tagest{display:inline-block;background:#fff3cd;color:#7a5b00;font-size:11px;padding:2px 8px;border-radius:8px;font-weight:700;margin-left:6px;vertical-align:middle}
 .ovr .otot{display:flex;justify-content:space-between;background:#1f3864;color:#fff;font-weight:700;font-size:17px;border-radius:10px;padding:10px 12px;margin-top:8px}
 .ovr .onote{font-size:11px;color:#666;margin-top:8px;line-height:1.35}
 html{scrollbar-gutter:stable}
-@media (min-width:900px){.ovr .omen small{font-size:14px}.ovr .oinc{font-size:13px}.ovr .otabs button{font-size:16px;padding:9px 0}.ovr .osub,.ovr .odrop{font-size:15px}.ovr .orow{font-size:18px}.ovr .orow small,.ovr .onote{font-size:14px}.ovr .omen{font-size:17px}.ovr .omen.h{font-size:13px}.ovr .otot{font-size:21px}.ovr .tagest{font-size:13px}}
+@media (min-width:900px){.tbig .tl{font-size:20px}.tbig .tv{font-size:64px}.tbig .ts{font-size:20px}.trow{font-size:22px}.trow small{font-size:16px}.tcard .pc,.tcard .tagest{font-size:15px}.ovr .omen small{font-size:14px}.ovr .oinc{font-size:13px}.ovr .otabs button{font-size:16px;padding:9px 0}.ovr .osub,.ovr .odrop{font-size:15px}.ovr .orow{font-size:18px}.ovr .orow small,.ovr .onote{font-size:14px}.ovr .omen{font-size:17px}.ovr .omen.h{font-size:13px}.ovr .otot{font-size:21px}.ovr .tagest{font-size:13px}}
 </style>
 </head>
 <body>
@@ -352,8 +356,8 @@ function ovrCardHtml() {
   var dv = S.ovrDrop[S.id] != null ? S.ovrDrop[S.id] : a, ent = ovr.rank === 'ent';
   var calc = ovrEarn(mo, dv), card = ovrView(mo, calc.step), dpct = Math.round(dv * 100);
   var h = '<div class="card ovr" id="ovrCard"><h2>Team overriding (estimate)<span class="tagest">incl. pending</span></h2><div class="otabs">' +
-    ovr.months.map(function (c) { return '<button type="button" data-ym="' + c.ym + '" class="' + (c.ym === mo.ym ? 'on' : '') + '">' + esc(ovrMonthName(c.ym).slice(0, 3)) + '</button>'; }).join('') + '</div>' +
-    '<div class="osub">Plan only, not earned. ' + esc(ovrPaidText(card)) + '</div>' +
+    ovr.months.map(function (c) { return '<button type="button" data-ym="' + c.ym + '" class="' + (c.ym === mo.ym ? 'on' : '') + '">' + esc(ovrMonthName(c.paidYm).slice(0, 3)) + '</button>'; }).join('') + '</div>' +
+    '<div class="osub">Plan only, not earned. ' + esc(ovrPaidText(card)) + ' (tabs show the month the money is paid)</div>' +
     '<div id="ovrTop">' + ovrTopHtml(card, ent) + '</div>';
   if (!fin) h += '<div class="odrop"><div>Learners who don\'t finish: <b id="ovrPct">' + dpct + '%</b></div><input type="range" id="ovrSlider" min="0" max="50" step="10" value="' + (Math.round(dpct / 10) * 10) + '" aria-label="Drop-off"><div class="onote" style="margin-top:0">0% to 50%. Only pending PV is reduced. Moves on screen only. Never changes your sheet.</div></div>';
   h += '<div id="ovrList">' + ovrListHtml(card, calc) + '</div>';
@@ -518,9 +522,32 @@ function ovrByPay(ovr, a) {
   (ovr.months || []).forEach(function (c) { out[c.paidYm] = (out[c.paidYm] || 0) + ovrEarn(c, a).total; });
   return out;
 }
+/* TOTAL INCOME CARD (14 Dec 2026). One card per PAYOUT month (the month the money lands, same as the month chips).
+   Overriding from sales month M lands in M+2. Pure: o = { ym (payout), state ('final'|'current'|'future'), bank (the top-table bank figure for
+   this month, whole dollars), confirmedBank (that same bank figure if learners still in class paid nothing), ovr (overriding estimate
+   for this payout month at the sheet's drop-off, 0 = none), hasOvr (person has an overriding card), srcFinal (the sales month's state is 'final') }.
+   TOTAL = bank + ovr. Confirmed = the part of bank not depending on learners still in class (all of it when the month is final)
+   + overriding ONLY when its sales month is final. Everything else is Projected. Overriding is never shown as confirmed before that. */
+function ovrPayYm(salesYm) { var y = Math.floor(salesYm / 100), m = salesYm % 100 + 2; if (m > 12) { m -= 12; y++; } return y * 100 + m; }
+function ovrSrcYm(payYm) { var y = Math.floor(payYm / 100), m = payYm % 100 - 2; if (m < 1) { m += 12; y--; } return y * 100 + m; }
+function ovrMon3(ym) { return ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][(ym % 100) - 1]; }
+function ovrDollar(n) { n = Math.round(n); return (n < 0 ? '-$' : '$') + Math.abs(n).toLocaleString('en-US'); }
+function totalCard(o) {
+  var bank = Math.round(Number(o.bank) || 0), ovr = o.hasOvr ? Math.max(0, Math.round(Number(o.ovr) || 0)) : 0;
+  var fin = o.state === 'final', conf = fin ? bank : Math.max(0, Math.min(bank, Math.round(Number(o.confirmedBank) || 0)));
+  var projSales = bank - conf, ovrConf = ovr > 0 && !!o.srcFinal;
+  var confirmed = conf + (ovrConf ? ovr : 0), projected = projSales + (ovr > 0 && !ovrConf ? ovr : 0), total = bank + ovr;
+  var rows = [];
+  if (conf > 0) rows.push({ kind: 'sales', conf: true, amount: conf, small: 'Class completed in ' + ovrMon3(ovrSrcYm(o.ym)) });
+  if (projSales > 0) rows.push({ kind: 'sales', conf: false, amount: projSales, small: conf > 0 ? 'Learners still in class' : 'Class completing in ' + ovrMon3(ovrSrcYm(o.ym)) });
+  if (ovr > 0) rows.push({ kind: 'ovr', conf: ovrConf, amount: ovr, small: ovrMon3(ovrSrcYm(o.ym)) + ' sales - paid 15 ' + ovrMon3(o.ym) });
+  return { ym: o.ym, total: total, confirmed: confirmed, projected: projected, rows: rows, hasOvr: !!o.hasOvr,
+           heading: (confirmed === 0 && projected > 0 ? 'Projected total in your bank, ' : 'Total in your bank, ') + ovrMon3(o.ym),
+           subline: confirmed > 0 && projected > 0 ? ovrDollar(confirmed) + ' confirmed \u00b7 ' + ovrDollar(projected) + ' still projected' : '' };
+}
 var OVR_MN = ['January','February','March','April','May','June','July','August','September','October','November','December'];
 function ovrMonthName(ym) { return OVR_MN[(ym % 100) - 1]; }
-function ovrPaidText(card) { return ovrMonthName(card.ym) + ' paid 15 ' + ovrMonthName(card.paidYm) + '.'; }
+function ovrPaidText(card) { return ovrMonthName(card.ym) + ' sales - paid 15 ' + ovrMonthName(card.paidYm) + '.'; }
 function ovrMoreText(card) {
   if (card.gpvMore == null || card.gpvMore <= 0) return '';
   return card.gpvMore.toLocaleString('en-US') + ' PV more lifts you from ' + (card.rate > 0 ? Math.round(card.rate * 100) + '%' : 'your rate') + ' to 40%.';
@@ -751,6 +778,16 @@ function noPlanMonth(r, i, ym, fin, force) {
   return res;
 }
 // GOAL-END
+/* TOTAL CARD: the part of this month's top-table bank (np.bank, the big "In your bank" figure) that does not depend on learners still in
+   class: finished-class commission + basic pay + clocked bonuses, same CPF/fund rules as noPlanMonth. Final month = all of it.
+   No finished classes yet (done = 0) in a month that is not final = nothing confirmed (0). Never above np.bank. */
+function confirmedBankOf(r, i, np, fin) {
+  if (fin) return np.bank;
+  var comm = Math.round(moneyNum(r.done[i]));
+  if (comm <= 0) return 0;
+  var carry = comm + np.basic, cpf = Math.floor(carry <= 500 ? 0 : carry <= 750 ? 0.6 * (carry - 500) : 0.2 * carry + 1e-9);
+  return Math.max(0, Math.min(np.bank, comm + np.basic + np.bon - cpf - Math.round(moneyNum(r.fund[i]))));
+}
 /* One pace line for the Next Step card: saved PV plan for the open month against PV submitted so far (8 Dec 2026). Empty when no plan. */
 function paceLine(d, r, i, mo) {
   if (mo.state !== 'current' || !d.plan || !d.plan.pv) return '';
@@ -765,11 +802,31 @@ function renderGoalTab(d) {
   var h = goalCard(d, r);
   return goalState(d).gms.length ? h : '<div class="card"><h2>My goal</h2><div class="why">All months shown are finished, so there is nothing to plan.</div></div>';
 }
+/* Total income card for the selected payout month. Reuses the top table's bank figure (np.bank = hero "In your bank" = row "In your bank");
+   adds the overriding estimate for the SAME payout month at the sheet's own drop-off (not the Team overriding slider).
+   A person with no overriding card gets just the existing numbers. */
+function totalCardHtml(d, i, np, fin) {
+  var mo = d.months[i], ovr = S.ovr[S.id], r = d.rows, a = d.attrition == null ? 0.3 : d.attrition;
+  var has = !!(ovr && ovr.eligible && ovr.months && ovr.months.length), by = has ? ovrByPay(ovr, a) : {}, ym = mo.ym || 0;
+  if (!ym || !(r.bank[i] && r.bank[i] !== '\u2013')) return '';
+  var srcYm = ovrSrcYm(ym), srcIdx = -1; d.months.forEach(function (m, k) { if (m.ym === srcYm) srcIdx = k; });
+  var srcFinal = srcIdx >= 0 ? d.months[srcIdx].state === 'final' : srcYm < (ovr && ovr.nowYm ? ovr.nowYm : 0);
+  var tc = totalCard({ ym: ym, state: mo.state, bank: np.bank, confirmedBank: confirmedBankOf(r, i, np, fin), ovr: by[ym] || 0, hasOvr: has, srcFinal: srcFinal });
+  var pill = function (c) { return '<span class="pc ' + (c ? 'g' : 'y') + '">' + (c ? 'Confirmed' : 'Projected') + '</span>'; };
+  var h = '<div class="card tcard" id="totalCard"><div class="tbig"><div class="tl">' + esc(tc.heading) + '</div><div class="tv">' + esc(money(tc.total)) + '</div>' +
+    (tc.subline ? '<div class="ts">' + esc(tc.subline) + '</div>' : '') + '</div>';
+  tc.rows.forEach(function (x) {
+    h += '<div class="trow' + (x.kind === 'ovr' ? ' est' : '') + '"><span>' + (x.kind === 'ovr' ? 'Team overriding <span class="tagest">ESTIMATE</span>' : 'Sales commission ' + pill(x.conf)) +
+      '<small>' + esc(x.small) + (x.kind === 'sales' ? ' \u00b7 after CPF' : '') + '</small></span><b>' + esc(money(x.amount)) + '</b></div>';
+  });
+  return h + '</div>';
+}
 function renderIncome(d) {
   var i = S.sel, r = d.rows, mo = d.months[i], fin = mo.state === 'final';
   var row = function (k, v, cls, note) { return '<div class="row ' + (cls || '') + '"><div class="k">' + esc(k) + (note ? '<small>' + esc(note) + '</small>' : '') + '</div><div class="v' + (v === '–' || v === '' ? ' dim' : '') + '">' + esc(v) + '</div></div>'; };
   var h = '';
   var np = noPlanMonth(r, i, mo.ym || 0, fin), dp = Math.round((d.attrition == null ? 0.3 : d.attrition) * 100);
+  h += totalCardHtml(d, i, np, fin);
   h += '<div class="card hero"><div class="lbl">In your bank end of <b>' + esc(mo.label) + '</b></div>' +
        '<div class="big">' + (r.bank[i] && r.bank[i] !== '–' ? esc(money(np.bank)) : '–') + '</div>' +
        '<span class="tag ' + (fin ? 'final' : 'pending') + '">' + (fin ? 'finalised' : 'estimate · confirmed + in-class learners only') + '</span>' +
