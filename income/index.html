@@ -176,6 +176,18 @@
 </style>
 <style>.apps-link{display:none;margin-top:6px;padding:5px 11px;border:1px solid currentColor;border-radius:999px;font-size:.78rem;font-weight:700;text-decoration:none;color:inherit;opacity:.8;align-self:flex-start}.apps-link:not([hidden]){display:inline-block}.apps-link:hover{opacity:1}</style>
 <style>header .fresh{font-size:12px;margin-top:3px;font-weight:600;opacity:.9}header .fresh.warn{color:#ffd27a}body.cachedview main{pointer-events:none}@media (min-width:900px){header .fresh{font-size:15px}}</style>
+<style>
+.ovr .tagest{display:inline-block;background:#fff3cd;color:#7a5b00;font-size:11px;padding:2px 8px;border-radius:8px;font-weight:700;margin-left:6px;vertical-align:middle}
+.ovr .otabs{display:flex;gap:6px;margin:8px 0 10px}.ovr .otabs button{flex:0 0 calc((100% - 24px)/5);width:calc((100% - 24px)/5);border:0;border-radius:999px;background:#e8ebf2;color:#333;font-size:13px;padding:8px 0}.ovr .otabs button.on{background:#1f3864;color:#fff;font-weight:700}
+.ovr .osub{font-size:12px;color:#666;margin-bottom:8px}.ovr .orow{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid #eee;font-size:15px}.ovr .orow small{display:block;font-size:11px;color:#777}
+.ovr .orow b{white-space:nowrap}.ovr .orow b.ok{color:#1b7f3b}.ovr .obar{height:12px;background:#e3e7ee;border-radius:6px;margin:6px 0 3px;overflow:hidden}.ovr .obar i{display:block;height:100%;background:#f0a500}
+.ovr .odrop{background:#f3f7ff;border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:10px 0;font-size:13px}.ovr .odrop input{width:100%;margin:6px 0 2px}
+.ovr .omen{display:grid;grid-template-columns:1.5fr 1fr 1fr;gap:4px;padding:6px 0;border-bottom:1px solid #eee;font-size:14px}.ovr .omen.h{font-size:11px;color:#777}.ovr .omen span:nth-child(n+2){text-align:right}
+.ovr .otot{display:flex;justify-content:space-between;background:#1f3864;color:#fff;font-weight:700;font-size:17px;border-radius:10px;padding:10px 12px;margin-top:8px}
+.ovr .onote{font-size:11px;color:#666;margin-top:8px;line-height:1.35}
+html{scrollbar-gutter:stable}
+@media (min-width:900px){.ovr .otabs button{font-size:16px;padding:9px 0}.ovr .osub,.ovr .odrop{font-size:15px}.ovr .orow{font-size:18px}.ovr .orow small,.ovr .onote{font-size:14px}.ovr .omen{font-size:17px}.ovr .omen.h{font-size:13px}.ovr .otot{font-size:21px}.ovr .tagest{font-size:13px}}
+</style>
 </head>
 <body>
 <div id="busy"></div>
@@ -205,7 +217,7 @@ var SSO = (function () {
   try { if (location.hash) history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
   return v;
 })();
-var S = { token: '', people: [], id: null, data: null, sel: 1, tab: 'income', saving: 0, goal: {}, gMonth: {}, drop: {}, edit: {}, planOpen: false, saved: false };
+var S = { token: '', people: [], id: null, data: null, sel: 1, tab: 'income', saving: 0, goal: {}, gMonth: {}, drop: {}, edit: {}, planOpen: false, saved: false, ovr: {}, ovrSel: {}, ovrDrop: {} };
 var $ = function (id) { return document.getElementById(id); };
 function busy(on) { S.saving += on ? 1 : -1; $('busy').style.display = S.saving > 0 ? 'block' : 'none'; }
 var API_URL = 'https://script.google.com/macros/s/AKfycbxpb8sFfvT8_Xtb3G-euNNObFUKuCCxcsNchEHXP52BWU1tdIs6h0hRiF8_T7s2ddbBgA/exec?api=1';
@@ -325,12 +337,59 @@ function load(key) {
   S.id = key;
   callR('loadMine', S.token, key).then(function (d) {
     busy(false); S.data = d; S.shown = null; if (S.people.length === 1) $('who').textContent = d.name; render();
-    setFresh(auto && shown ? 'fresh' : ''); cacheNow();
+    setFresh(auto && shown ? 'fresh' : ''); cacheNow(); loadOvr(key);
   }).catch(function (e) {
     if (isEnded(e)) showEnded();
     else if (shown && S.shown) { busy(false); setFresh('failed', S.shown.at); }
     else showErr(e);
   });
+}
+function ovrCardHtml() {
+  var ovr = S.ovr[S.id]; if (!ovr || !ovr.eligible || !ovr.months || !ovr.months.length) return '';
+  var sel = S.ovrSel[S.id]; if (!ovr.months.some(function (c) { return c.ym === sel; })) sel = ovr.nowYm;
+  var card = ovr.months.filter(function (c) { return c.ym === sel; })[0] || ovr.months[0];
+  var fin = card.ym < ovr.nowYm, a = S.data && S.data.attrition != null ? S.data.attrition : 0.3;
+  var dv = S.ovrDrop[S.id] != null ? S.ovrDrop[S.id] : a, ent = ovr.rank === 'ent';
+  var calc = ovrEarn(card, dv, fin), dpct = Math.round(dv * 100);
+  var rateTxt = card.rate > 0 ? Math.round(card.rate * 100) + '%' : 'Not yet';
+  var rateSub = ent ? '40% needs ' + card.gpvTarget.toLocaleString('en-US') + ' Group PV' : 'Qualified Team Leaders: 15% with ' + card.ownTarget.toLocaleString('en-US') + ' PV and 6 booth shifts';
+  var note = card.rate > 0 ? '' : (card.ifShiftsRate ? (ent ? 'Reaches ' + Math.round(card.ifShiftsRate * 100) + '% if you hit 6 booth shifts - check with HQ' : card.rateNote) : card.rateNote);
+  var h = '<div class="card ovr" id="ovrCard"><h2>Team overriding<span class="tagest">ESTIMATE</span></h2><div class="otabs">' +
+    ovr.months.map(function (c) { return '<button type="button" data-ym="' + c.ym + '" class="' + (c.ym === card.ym ? 'on' : '') + '">' + esc(ovrMonthName(c.ym).slice(0, 3)) + '</button>'; }).join('') + '</div>' +
+    '<div class="osub">Plan only, not earned. ' + esc(ovrPaidText(card)) + '</div>' +
+    '<div class="orow"><span>Your rate<small>' + esc(rateSub) + (note ? ' · ' + esc(note) : '') + '</small></span><b>' + esc(rateTxt) + '</b></div>' +
+    '<div class="orow"><span>Your own ' + esc(ovrMonthName(card.ym)) + ' PV<small>Need ' + card.ownTarget.toLocaleString('en-US') + (ent ? ' or 6 booth shifts - check with HQ' : ' and 6 booth shifts - check with HQ') + '</small></span><b class="' + (card.ownPv >= card.ownTarget ? 'ok' : '') + '">' + card.ownPv.toLocaleString('en-US') + (card.ownPv >= card.ownTarget ? ' ✓' : '') + '</b></div>';
+  if (ent) {
+    h += '<div class="orow" style="border:0;padding-bottom:0"><span>Group PV</span><b>' + card.gpv.toLocaleString('en-US') + ' of ' + card.gpvTarget.toLocaleString('en-US') + '</b></div>' +
+      '<div class="obar"><i style="width:' + Math.min(100, Math.round(card.gpv / card.gpvTarget * 100)) + '%"></i></div>' +
+      (ovrMoreText(card) ? '<div class="onote" style="margin-top:2px">' + esc(ovrMoreText(card)) + '</div>' : '');
+  }
+  if (!fin) h += '<div class="odrop"><div>Learners who don\'t finish: <b id="ovrPct">' + dpct + '%</b></div><input type="range" id="ovrSlider" min="0" max="50" step="1" value="' + dpct + '" aria-label="Drop-off"><div class="onote" style="margin-top:0">0% to 50%. Moves on screen only. Never changes your sheet.</div></div>';
+  h += '<div id="ovrList">' + ovrListHtml(card, calc) + '</div>';
+  h += '<div class="onote">Estimate: rate x mentee PV x mentee tier (max 45%). Uses their current tier. Only your direct mentees are shown; their tier is used for the sum but not shown.</div></div>';
+  return h;
+}
+function ovrListHtml(card, calc) {
+  var h = '<div class="omen h"><span>Mentee</span><span>PV</span><span>You earn</span></div>';
+  if (!calc.rows.length) h += '<div class="onote">No completed PV from your direct mentees for ' + esc(ovrMonthName(card.ym)) + ' yet.</div>';
+  calc.rows.forEach(function (m) { h += '<div class="omen"><span>' + esc(m.name) + '</span><span>' + m.pv.toLocaleString('en-US') + '</span><span>' + esc(money(m.earn)) + '</span></div>'; });
+  return h + '<div class="otot"><span>Estimate</span><span>' + esc(money(calc.total)) + '</span></div>';
+}
+function wireOvr() {
+  var c = $('ovrCard'); if (!c) return;
+  Array.prototype.forEach.call(c.querySelectorAll('.otabs button'), function (b) { b.onclick = function () { S.ovrSel[S.id] = +b.dataset.ym; render(); }; });
+  var sl = $('ovrSlider');
+  if (sl) sl.oninput = function () {
+    S.ovrDrop[S.id] = (+sl.value) / 100;   // screen only: never sent anywhere, never saved
+    var ovr = S.ovr[S.id], sel = S.ovrSel[S.id]; if (!ovr.months.some(function (x) { return x.ym === sel; })) sel = ovr.nowYm;
+    var card = ovr.months.filter(function (x) { return x.ym === sel; })[0];
+    $('ovrPct').textContent = sl.value + '%'; $('ovrList').innerHTML = ovrListHtml(card, ovrEarn(card, S.ovrDrop[S.id], card.ym < ovr.nowYm));
+  };
+}
+function loadOvr(key) {
+  callR('loadOverriding', S.token, key).then(function (o) {
+    S.ovr[key] = o; if (S.id === key && S.data && (S.tab === 'income' || S.tab === 'goal')) render();
+  }).catch(function () { S.ovr[key] = { eligible: false }; });
 }
 function showErr(e) { busy(false); $('main').insertAdjacentHTML('afterbegin', '<div class="err">' + esc(e && e.message ? e.message : e) + '</div>'); }
 
@@ -344,7 +403,7 @@ function render() {
   m.style.display = S.tab === 'income' ? '' : 'none'; /* month chips only belong on the My income tab */
   $('tabIncome').className = S.tab === 'income' ? 'on' : ''; $('tabGoal').className = S.tab === 'goal' ? 'on' : ''; $('tabRules').className = S.tab === 'rules' ? 'on' : '';
   $('main').innerHTML = S.tab === 'income' ? renderIncome(d) : S.tab === 'goal' ? renderGoalTab(d) : renderRules(d);
-  if (S.tab === 'income') wireInputs();
+  if (S.tab === 'income') { wireInputs(); wireOvr(); }
   if (S.tab === 'goal') wireGoal();
   var gl = $('goalLine'); if (gl) { gl.onclick = function () { S.tab = 'goal'; render(); window.scrollTo(0, 0); }; gl.onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') gl.onclick(); }; }
 }
@@ -418,6 +477,33 @@ function nextStep(o) {
            head: gap.toLocaleString('en-US') + ' PV to go', why: 'Reach ' + next[0].toLocaleString('en-US') + ' PV. ' + next[1] };
 }
 // NEXTSTEP-END
+// OVR-BEGIN (pure; tested by tests/overriding.test.js, which extracts this block)
+/* Team overriding ESTIMATE. card = one month of the loadOverriding payload { ym, paidYm, rate, mentees:[{name, pv, w}] ... }.
+   w = mentee PV x min(mentee tier, 45%) worked out on the server; the tier itself never reaches the page.
+   You earn = rate x w x (1 - drop-off). drop-off is a screen-only slider and is never saved. */
+function ovrEarn(card, drop, finished) {
+  var f = finished ? 1 : 1 - Math.min(0.5, Math.max(0, Number(drop) || 0)), rows = [], total = 0;
+  (card.mentees || []).forEach(function (m) {
+    var earn = Math.round(card.rate * m.w * f);
+    rows.push({ name: m.name, pv: Math.round(m.pv * f), earn: earn }); total += earn;
+  });
+  return { rows: rows, total: total };
+}
+/* { payYm: dollars } for the goal planner: the month-M estimate lands in M+2. */
+function ovrByPay(ovr, drop, nowYm) {
+  var out = {};
+  if (!ovr || !ovr.eligible) return out;
+  (ovr.months || []).forEach(function (c) { out[c.paidYm] = (out[c.paidYm] || 0) + ovrEarn(c, drop, c.ym < nowYm).total; });
+  return out;
+}
+var OVR_MN = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+function ovrMonthName(ym) { return OVR_MN[(ym % 100) - 1]; }
+function ovrPaidText(card) { return ovrMonthName(card.ym) + ' paid 15 ' + ovrMonthName(card.paidYm) + '.'; }
+function ovrMoreText(card) {
+  if (card.gpvMore == null || card.gpvMore <= 0) return '';
+  return card.gpvMore.toLocaleString('en-US') + ' PV more lifts you from ' + (card.rate > 0 ? Math.round(card.rate * 100) + '%' : 'your rate') + ' to 40%.';
+}
+// OVR-END
 // GOAL-BEGIN (pure; tested by tests/goal.test.js, which extracts this block)
 function moneyNum(v) { var n = parseFloat(String(v == null ? '' : v).replace(/[^0-9.\-]/g, '')); return isFinite(n) ? n : 0; }
 function money(n) { n = Math.round(n); return (n < 0 ? '-$' : '$') + Math.abs(n).toLocaleString('en-US'); }
@@ -549,9 +635,10 @@ function planTable(o, idx) {
     var rsb = o.noRs ? 0 : rsFor(pvw, wk).total + clocked, bon = gold + rsb;
     var rsDbl = i < o.cur ? Math.round(moneyNum(r.rsCash && r.rsCash[i])) : (o.noRs ? 0 : rsFor(pvw, wk).cash + Math.round(moneyNum(r.rsCash && r.rsCash[i])));
     if (i <= o.cur) bon = Math.max(bon, Math.round(moneyNum(r.bonus[i])));
-    var gross = done + prog + neu + basic + bon, ded = Math.round(cpfTake(done + prog + neu + basic) + 1);
+    var ovrAmt = o.ovrBy ? Math.round(o.ovrBy[ym] || 0) : 0;
+    var gross = done + prog + neu + basic + bon + ovrAmt, ded = Math.round(cpfTake(done + prog + neu + basic) + 1);
     var rowO = { i: i, basic: basic, bon: bon, done: done, prog: prog, planc: neu, gross: gross, ded: ded, bank: gross - ded, pv: o.pv[i] || 0 };
-    Object.defineProperty(rowO, 'rsDbl', { value: rsDbl, enumerable: false }); out.push(rowO);
+    Object.defineProperty(rowO, 'rsDbl', { value: rsDbl, enumerable: false }); Object.defineProperty(rowO, 'ovr', { value: ovrAmt, enumerable: false }); out.push(rowO);
   });
   return out;
 }
@@ -709,7 +796,7 @@ function renderIncome(d) {
        row('Weekly bonus already clocked', r.rsCash[i], 'sub') +
        row('Rising Star 3 weeks in a row', r.rsStreak[i], 'sub', '$100 a block') +
        row('PV submitted this month so far', r.subPay[i], 'sub', '4,000+ = Gold $300 · 6,000+ = Gold+ $300 more (Q4 2026 rule, assumed to continue)') + '</details>';
-  h += '</div><div class="foot">Numbers come straight from ' + esc(d.name) + "'s sheet · updated from HQ every morning · rounded to the dollar, a dash means nothing yet</div>";
+  h += '</div>' + ovrCardHtml() + '<div class="foot">Numbers come straight from ' + esc(d.name) + "'s sheet · updated from HQ every morning · rounded to the dollar, a dash means nothing yet</div>";
   return h;
 }
 var MON3 = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
@@ -748,7 +835,8 @@ function wireGoal() {
   var base = function (dd, withEdits) {
     var pvx = basePv.slice(), ed = S.edit[S.id] || {};
     if (withEdits) Object.keys(ed).forEach(function (k) { pvx[+k] = moneyNum(ed[k]); });
-    return { r: r, months: d.months, ent: d.ent, a: g.a, d: dd, pv: pvx, base: basePv, cur: cur, cursub: cursub, today: new Date() };
+    var nowYm = cur >= 0 ? (d.months[cur].ym || 0) : 0;
+    return { r: r, months: d.months, ent: d.ent, a: g.a, d: dd, pv: pvx, base: basePv, cur: cur, cursub: cursub, today: new Date(), ovrBy: ovrByPay(S.ovr[S.id], dd, nowYm) };
   };
   var weeks = function (v) { return Math.max(50, Math.round(v / 4.33 / 50) * 50); };
   var cache = null;
@@ -804,6 +892,7 @@ function wireGoal() {
       var g = Math.min(c.bon, goldFor(d.months[c.i].ym || 0, c.pv || 0)), rest = c.bon - g, g1 = Math.min(g, (c.pv || 0) >= 4000 ? 300 : 0);
       c.bonG1 = g1; c.bonG2 = g - g1; c.bonRD = Math.min(rest, c.rsDbl || 0); c.bonRC = rest - c.bonRD;
     }); // split for display: Gold, Gold+, Double Rising Star, consecutive Rising Star
+    cols.forEach(function (c) { c.ovr = (planTable(Object.assign({}, o, { pv: pv }), [c.i])[0] || {}).ovr || 0; });
     var hi = Math.abs(gs.dv - gs.a) > 1e-9;
     var row = function (lab, sub2, key, h, cls) { return '<tr' + (cls ? ' class="' + cls + '"' : '') + '><td>' + esc(lab) + (sub2 ? '<small>' + esc(sub2) + '</small>' : '') + '</td>' + cols.map(function (c) { return '<td' + (h && hi ? ' class="hi"' : '') + '>' + money(c[key]) + '</td>'; }).join('') + '</tr>'; };
     var sec = function (t) { return '<tr class="hd"><td colspan="' + (cols.length + 1) + '">' + t + '</td></tr>'; };
@@ -818,7 +907,7 @@ function wireGoal() {
     var savedRow = differs ? '<tr class="savedrow"><td>Saved plan<small>what is saved now</small></td>' + cols.map(function (c) { return canEdit(c.i) ? '<td>' + (savedPv(c.i) ? savedPv(c.i).toLocaleString('en-US') : '–') + '</td>' : '<td>–</td>'; }).join('') + '</tr>' : '';
     $('goal_tab').innerHTML = '<table><tr><th></th>' + idx.map(function (k) { return '<th>' + esc(monShort(d.months[k])) + '</th>'; }).join('') + '</tr>' + savedRow + pvRow +
       sec('HOW YOU EARN IT') + row('Basic pay', '', 'basic') + row('Bonuses', '', 'bon') + row('Gold', '', 'bonG1', false, 'sub') + row('Gold+', '', 'bonG2', false, 'sub') + row('Consecutive Rising Star', '', 'bonRC', false, 'sub') + row('Double Rising Star', '', 'bonRD', false, 'sub') +
-      row('Finished, not paid out yet', 'learners you have now', 'done') + row('Still in class', 'learners you have now', 'prog', true) +
+      (cols.some(function (c) { return c.ovr > 0; }) ? row('Team overriding (estimate)', 'plan only, paid 15th, 2 months later', 'ovr', true, 'sub') : '') + row('Finished, not paid out yet', 'learners you have now', 'done') + row('Still in class', 'learners you have now', 'prog', true) +
       row('From PV you plan to submit', 'new learners', 'planc', true) + row('Gross pay', '', 'gross', false, 'tot') +
       sec('WHERE IT GOES') + row('In your bank', '', 'bank', true, 'bank') + row('Into your CPF and fund', '', 'ded', true, 'cpf') + '</table>';
     var isLate = function (k) { return planned && !(planned.elig.indexOf(k) >= 0 || planned.best.extra.indexOf(k) >= 0) && k > gm - 2; };
