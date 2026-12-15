@@ -189,8 +189,8 @@
 .tcard .tagest{display:inline-block;background:#fff3cd;color:#7a5b00;font-size:11px;padding:2px 8px;border-radius:8px;font-weight:700;margin-left:6px;vertical-align:middle}
 .ovr .otot{display:flex;justify-content:space-between;background:#1f3864;color:#fff;font-weight:700;font-size:17px;border-radius:10px;padding:10px 12px;margin-top:8px}
 .ovr .onote{font-size:11px;color:#666;margin-top:8px;line-height:1.35}
-.agy .agh{display:flex;flex-direction:column;margin-top:12px;padding-bottom:4px;border-bottom:2px solid #1f3864;font-size:15px}.agy .agh small{font-size:11px;color:#777}.agy .agrow{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid #eee;font-size:15px}.agy .agrow small{display:block;font-size:11px;color:#777}.agy .agrow b{white-space:nowrap}.agy .agrow b.ns{color:#7a5b00;font-weight:600}.agy .agsub{display:flex;justify-content:space-between;padding:8px 0;font-weight:700;font-size:15px}.agy .pc{display:inline-block;font-size:11px;padding:2px 8px;border-radius:8px;font-weight:700;margin-left:4px;vertical-align:middle}.agy .pc.g{background:#e6f4ea;color:#14532d}.agy .pc.y{background:#fff3cd;color:#7a5b00}
-@media (min-width:900px){.agy .agh{font-size:19px}.agy .agh small,.agy .agrow small{font-size:14px}.agy .agrow,.agy .agsub{font-size:18px}.agy .pc{font-size:13px}}
+.agy .agh{display:flex;flex-direction:column;margin-top:12px;padding-bottom:4px;border-bottom:2px solid #1f3864;font-size:15px}.agy .agh small{font-size:11px;color:#777}.agy .agrow{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid #eee;font-size:15px}.agy .agrow small{display:block;font-size:11px;color:#777}.agy .agrow b{white-space:nowrap}.agy .agrow b.ns{color:#7a5b00;font-weight:600}.agy .agsub{display:flex;justify-content:space-between;padding:8px 0;font-weight:700;font-size:15px}.agy .pc{display:inline-block;font-size:11px;padding:2px 8px;border-radius:8px;font-weight:700;margin-left:4px;vertical-align:middle}.agy .pc.g{background:#e6f4ea;color:#14532d}.agy .pc.y{background:#fff3cd;color:#7a5b00}.agy .agbtns{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:10px 0}.agy .agb{box-sizing:border-box;min-height:48px;width:100%;border:2px solid #cbd5e1;border-radius:12px;background:#e5e7eb;color:#111;font:700 18px system-ui,sans-serif;padding:0;cursor:pointer;touch-action:manipulation}.agy .agb.on{background:#1e3a8a;border-color:#1e3a8a;color:#fff}.agy .agearn{min-height:52px;align-items:flex-start}
+@media (min-width:900px){.agy .agb{font-size:22px;min-height:56px}.agy .agh{font-size:19px}.agy .agh small,.agy .agrow small{font-size:14px}.agy .agrow,.agy .agsub{font-size:18px}.agy .pc{font-size:13px}}
 html{scrollbar-gutter:stable}
 @media (min-width:900px){.tbig .tl{font-size:20px}.tbig .tv{font-size:64px}.tbig .ts{font-size:20px}.trow{font-size:22px}.trow small{font-size:16px}.tcard .pc,.tcard .tagest{font-size:15px}.ovr .omen small{font-size:14px}.ovr .oinc{font-size:13px}.ovr .otabs button{font-size:16px;padding:9px 0}.ovr .osub,.ovr .odrop{font-size:15px}.ovr .orow{font-size:18px}.ovr .orow small,.ovr .onote{font-size:14px}.ovr .omen{font-size:17px}.ovr .omen.h{font-size:13px}.ovr .otot{font-size:21px}.ovr .tagest{font-size:13px}}
 </style>
@@ -223,7 +223,7 @@ var SSO = (function () {
   try { if (location.hash) history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
   return v;
 })();
-var S = { token: '', people: [], id: null, data: null, sel: 1, tab: 'income', saving: 0, goal: {}, gMonth: {}, drop: {}, edit: {}, planOpen: false, saved: false, ovr: {}, ovrSel: {}, ovrDrop: {} };
+var S = { token: '', people: [], id: null, data: null, sel: 1, tab: 'income', saving: 0, goal: {}, gMonth: {}, drop: {}, edit: {}, planOpen: false, saved: false, ovr: {}, ovrSel: {}, ovrDrop: {}, agyPick: {} };
 var $ = function (id) { return document.getElementById(id); };
 function busy(on) { S.saving += on ? 1 : -1; $('busy').style.display = S.saving > 0 ? 'block' : 'none'; }
 var API_URL = 'https://script.google.com/macros/s/AKfycbxpb8sFfvT8_Xtb3G-euNNObFUKuCCxcsNchEHXP52BWU1tdIs6h0hRiF8_T7s2ddbBgA/exec?api=1';
@@ -350,11 +350,32 @@ function load(key) {
     else showErr(e);
   });
 }
+function agyBtnHtml(h, o) { return '<button type="button" class="agb' + (o.on ? ' on' : '') + '" data-ag="' + esc(h.agency) + '" data-pct="' + o.pct + '" aria-pressed="' + (o.on ? 'true' : 'false') + '">' + o.pct + '%</button>'; }
+function agyWhatIfHtml(mo, ag, dv, fin) {
+  var w = agyWhatIf(mo, ag.drops, dv, S.agyPick[S.id], fin);
+  var h = '<div class="card ovr agy" id="agyCard"><h2>Agency overriding<span class="tagest">What-if</span></h2>' +
+    '<div class="osub">Your view only. ' + esc(ovrMonthName(w.ym)) + ' sales - paid 15 ' + esc(ovrMonthName(w.paidYm)) + '. Tap a rate to see what it would pay. A % of each entrepreneur\'s own overriding in dollars, not PV.</div>';
+  if (w.first !== null) h += '<div class="agrow"><span><b>Your 1st AOR</b><small>20% Aquila, 30% Synergy of each entrepreneur\'s own overriding</small></span><b>' + esc(agyMoney2(w.first)) + '</b></div>';
+  w.heads.forEach(function (hd) {
+    h += '<div class="agh"><b>' + esc(hd.name) + ' (' + esc(hd.agency) + ')</b><small>base ' + esc(agyMoney2(hd.base)) + '</small></div>';
+    h += '<div class="agbtns" role="group" aria-label="' + esc(hd.name) + ' rate">' + hd.opts.map(function (o) { return agyBtnHtml(hd, o); }).join('') + '</div>';
+    h += '<div class="agrow agearn"><span>' + (w.first !== null ? 'They earn' : 'You earn') + '<small>' + hd.opts.filter(function (o) { return !o.on; }).map(function (o) { return o.pct + '% = ' + esc(agyMoney2(o.earn)); }).join(' &nbsp; ') + '</small></span><b data-k="earn">' + esc(agyMoney2(hd.earn)) + '</b></div>';
+  });
+  if (w.first !== null) {
+    h += '<div class="agh"><b>Your 2nd AOR</b><small>100% of each head\'s own agency overriding, on top of what they receive</small></div>';
+    w.heads.forEach(function (hd) { h += '<div class="agrow"><span>' + esc(hd.name) + '<small>' + hd.pct + '% rate</small></span><b>' + esc(agyMoney2(hd.second)) + '</b></div>'; });
+    h += '<div class="agsub"><span>2nd AOR subtotal</span><b>' + esc(agyMoney2(w.second)) + '</b></div>';
+  }
+  h += '<div class="otot"><span>Agency overriding <span class="pc y">' + w.label + '</span></span><span>' + esc(agyMoney2(w.total)) + '</span></div>';
+  return h + '<div class="onote">What-if only: the buttons never change what HQ pays and nothing is saved. Rate is 10%, 20% or 30% by KPI. Moves with the drop-off on the Team overriding card. The 5% referral overriding is not included.</div></div>';
+}
 function agyCardHtml() {
   var ovr = S.ovr[S.id]; if (!ovr || !ovr.agency || !ovr.agency.months || !ovr.agency.months.length) return '';
   var ag = ovr.agency, sel = S.ovrSel[S.id]; if (!ag.months.some(function (c) { return c.ym === sel; })) sel = ag.nowYm;
   var mo = ag.months.filter(function (c) { return c.ym === sel; })[0] || ag.months[0];
   var a = S.data && S.data.attrition != null ? S.data.attrition : 0.3, dv = S.ovrDrop[S.id] != null ? S.ovrDrop[S.id] : a, fin = mo.ym < ag.nowYm;
+  if (mo.heads && mo.heads.length) { mo.role = ag.role; return agyWhatIfHtml(mo, ag, dv, fin); }
+  // fallback: old payload without per-head bases (rate not set path)
   var v = agyView(mo, ag.drops, dv, fin);
   var h = '<div class="card ovr agy" id="agyCard"><h2>Agency overriding<span class="tagest">' + (fin ? 'confirmed' : 'estimate') + '</span></h2>' +
     '<div class="osub">Your view only. ' + esc(ovrMonthName(v.ym)) + ' sales - paid 15 ' + esc(ovrMonthName(v.paidYm)) + '. A % of each entrepreneur\'s own overriding in dollars, not PV.</div>';
@@ -413,6 +434,12 @@ function ovrListHtml(card, calc) {
   calc.rows.forEach(function (m) { h += '<div class="omen"><span>' + esc(m.name) + '</span><span>' + m.pv.toLocaleString('en-US') + (m.pend > 0 ? '<small>' + m.done.toLocaleString('en-US') + ' done + ' + Math.round(m.pend * (1 - calc.step.drop)).toLocaleString('en-US') + ' pending</small>' : '') + '</span><span>' + esc(money(m.earn)) + '</span></div>'; });
   return h + '<div class="otot"><span>Estimate</span><span>' + esc(money(calc.total)) + '</span></div>';
 }
+// What-if buttons: one delegated listener (the card is re-drawn in place; buttons keep fixed slots so nothing moves). Screen only.
+document.addEventListener('click', function (e) {
+  var b = e.target && e.target.closest ? e.target.closest('.agb') : null; if (!b || !S.id) return;
+  var m = S.agyPick[S.id] || (S.agyPick[S.id] = {}); m[b.getAttribute('data-ag')] = +b.getAttribute('data-pct');
+  var c = $('agyCard'); if (c) c.outerHTML = agyCardHtml();
+});
 function wireOvr() {
   var c = $('ovrCard'); if (!c) return;
   Array.prototype.forEach.call(c.querySelectorAll('.otabs button'), function (b) { b.onclick = function () { S.ovrSel[S.id] = +b.dataset.ym; render(); }; });
@@ -597,6 +624,25 @@ function agyView(month, drops, drop, final) {
   // CONFIRMED only once the sales month is closed. Before that everything is Projected; the completed-PV part is shown as a floor, never as earned.
   return { ym: month.ym, paidYm: month.paidYm, sections: secs, total: total, incomplete: !!month.incomplete, final: !!final,
            label: final ? 'Confirmed' : 'Projected', floor: final ? null : doneOnly };
+}
+/* WHAT-IF (Li Wei 15 Dec 2026): each head's own rate is 10/20/30% by KPI. picks = { Aquila: 10, Synergy: 20 } chosen on screen only;
+   missing pick = that head's defaultPct (10). Same integer half-up maths as the server (cents x basis points). Nothing here is ever sent or saved. */
+function agyTakeC(cents, pct) { return Math.floor((cents * Math.round(pct * 100) + 5000) / 10000); }
+function agyPick(h, picks) { var p = picks && picks[h.agency]; return p === 10 || p === 20 || p === 30 ? p : (h.defaultPct === 20 || h.defaultPct === 30 ? h.defaultPct : 10); }
+function agyHeadEarn(h, i, pct) { var c = 0; (h.lines || []).forEach(function (l) { var b = l.base && l.base[i] !== undefined ? l.base[i] : 0; c += agyTakeC(Math.round(b * 100), pct); }); return c / 100; }
+function agyHeadBase(h, i) { var c = 0; (h.lines || []).forEach(function (l) { c += Math.round((l.base && l.base[i] !== undefined ? l.base[i] : 0) * 100); }); return c / 100; }
+function agyWhatIf(month, drops, drop, picks, final) {
+  var i = agyIdx(drops, drop), first = null, role = month.role;
+  (month.sections || []).forEach(function (sc) { if (sc.key === 'first') first = sc.subtotal && sc.subtotal[i] !== undefined ? sc.subtotal[i] : 0; });
+  var heads = (month.heads || []).map(function (h) {
+    var pct = agyPick(h, picks), opts = [10, 20, 30].map(function (q) { return { pct: q, earn: agyHeadEarn(h, i, q), on: q === pct }; });
+    var earn = agyHeadEarn(h, i, pct), sp = h.secondPct == null ? 100 : h.secondPct;
+    return { name: h.name, agency: h.agency, pct: pct, base: agyHeadBase(h, i), earn: earn, opts: opts, second: Math.floor((Math.round(earn * 100) * sp * 100 + 5000) / 10000) / 100 };
+  });
+  var second = 0, own = 0; heads.forEach(function (h) { second += Math.round(h.second * 100); own += Math.round(h.earn * 100); }); second /= 100; own /= 100;
+  var total = first === null ? (heads.length === 1 ? own : null) : Math.round((first + second) * 100) / 100;
+  if (first !== null) total = (Math.round(first * 100) + Math.round(second * 100)) / 100;
+  return { ym: month.ym, paidYm: month.paidYm, i: i, first: first, heads: heads, second: first === null ? null : second, total: total, label: 'Projected', final: !!final };   // a what-if is never 'Confirmed'
 }
 function agyMoney2(v) { if (v === null || v === undefined) return 'rate not set'; var n = Math.round(Number(v) * 100) / 100; return (n < 0 ? '-$' : '$') + Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
 function agyPct(p) { return p === null || p === undefined ? 'rate not set' : (Math.round(p * 10) / 10) + '%'; }
