@@ -189,6 +189,8 @@
 .tcard .tagest{display:inline-block;background:#fff3cd;color:#7a5b00;font-size:11px;padding:2px 8px;border-radius:8px;font-weight:700;margin-left:6px;vertical-align:middle}
 .ovr .otot{display:flex;justify-content:space-between;background:#1f3864;color:#fff;font-weight:700;font-size:17px;border-radius:10px;padding:10px 12px;margin-top:8px}
 .ovr .onote{font-size:11px;color:#666;margin-top:8px;line-height:1.35}
+.agy .agh{display:flex;flex-direction:column;margin-top:12px;padding-bottom:4px;border-bottom:2px solid #1f3864;font-size:15px}.agy .agh small{font-size:11px;color:#777}.agy .agrow{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid #eee;font-size:15px}.agy .agrow small{display:block;font-size:11px;color:#777}.agy .agrow b{white-space:nowrap}.agy .agrow b.ns{color:#7a5b00;font-weight:600}.agy .agsub{display:flex;justify-content:space-between;padding:8px 0;font-weight:700;font-size:15px}.agy .pc{display:inline-block;font-size:11px;padding:2px 8px;border-radius:8px;font-weight:700;margin-left:4px;vertical-align:middle}.agy .pc.g{background:#e6f4ea;color:#14532d}.agy .pc.y{background:#fff3cd;color:#7a5b00}
+@media (min-width:900px){.agy .agh{font-size:19px}.agy .agh small,.agy .agrow small{font-size:14px}.agy .agrow,.agy .agsub{font-size:18px}.agy .pc{font-size:13px}}
 html{scrollbar-gutter:stable}
 @media (min-width:900px){.tbig .tl{font-size:20px}.tbig .tv{font-size:64px}.tbig .ts{font-size:20px}.trow{font-size:22px}.trow small{font-size:16px}.tcard .pc,.tcard .tagest{font-size:15px}.ovr .omen small{font-size:14px}.ovr .oinc{font-size:13px}.ovr .otabs button{font-size:16px;padding:9px 0}.ovr .osub,.ovr .odrop{font-size:15px}.ovr .orow{font-size:18px}.ovr .orow small,.ovr .onote{font-size:14px}.ovr .omen{font-size:17px}.ovr .omen.h{font-size:13px}.ovr .otot{font-size:21px}.ovr .tagest{font-size:13px}}
 </style>
@@ -348,6 +350,27 @@ function load(key) {
     else showErr(e);
   });
 }
+function agyCardHtml() {
+  var ovr = S.ovr[S.id]; if (!ovr || !ovr.agency || !ovr.agency.months || !ovr.agency.months.length) return '';
+  var ag = ovr.agency, sel = S.ovrSel[S.id]; if (!ag.months.some(function (c) { return c.ym === sel; })) sel = ag.nowYm;
+  var mo = ag.months.filter(function (c) { return c.ym === sel; })[0] || ag.months[0];
+  var a = S.data && S.data.attrition != null ? S.data.attrition : 0.3, dv = S.ovrDrop[S.id] != null ? S.ovrDrop[S.id] : a, fin = mo.ym < ag.nowYm;
+  var v = agyView(mo, ag.drops, dv, fin);
+  var h = '<div class="card ovr agy" id="agyCard"><h2>Agency overriding<span class="tagest">' + (fin ? 'confirmed' : 'estimate') + '</span></h2>' +
+    '<div class="osub">Your view only. ' + esc(ovrMonthName(v.ym)) + ' sales - paid 15 ' + esc(ovrMonthName(v.paidYm)) + '. A % of each entrepreneur\'s own overriding in dollars, not PV.</div>';
+  v.sections.forEach(function (sc) {
+    h += '<div class="agh"><b>' + esc(sc.title) + '</b><small>' + esc(sc.sub) + '</small></div>';
+    if (!sc.lines.length) h += '<div class="onote">Nobody to show yet.</div>';
+    sc.lines.forEach(function (l) {
+      h += '<div class="agrow"><span>' + esc(l.name) + '<small>' + (l.pct === null ? 'rate not set (unconfirmed)' : esc(agyPct(l.pct)) + (l.base === null ? '' : ' of ' + esc(agyMoney2(l.base)))) + '</small></span><b class="' + (l.earn === null ? 'ns' : '') + '">' + esc(agyMoney2(l.earn)) + '</b></div>';
+    });
+    h += '<div class="agsub"><span>' + esc(sc.title) + ' subtotal' + (sc.incomplete ? ' (excludes rates not set)' : '') + '</span><b>' + esc(agyMoney2(sc.subtotal)) + '</b></div>';
+  });
+  h += '<div class="otot"><span>Agency overriding <span class="pc ' + (fin ? 'g' : 'y') + '">' + v.label + '</span></span><span>' + esc(agyMoney2(v.total)) + '</span></div>';
+  if (v.floor !== null) h += '<div class="onote">Of this, ' + esc(agyMoney2(v.floor)) + ' is on completed PV so far. The rest depends on pending learners finishing.</div>';
+  if (v.incomplete) h += '<div class="onote">Some rates are not set, so this total leaves them out. It is not a zero.</div>';
+  return h + '<div class="onote">Moves with the drop-off on the Team overriding card. Plan only until the sales month closes. The 5% referral overriding is not included in the base.</div></div>';
+}
 function ovrCardHtml() {
   var ovr = S.ovr[S.id]; if (!ovr || !ovr.eligible || !ovr.months || !ovr.months.length) return '';
   var sel = S.ovrSel[S.id]; if (!ovr.months.some(function (c) { return c.ym === sel; })) sel = ovr.nowYm;
@@ -399,7 +422,7 @@ function wireOvr() {
     var ovr = S.ovr[S.id], sel = S.ovrSel[S.id]; if (!ovr.months.some(function (x) { return x.ym === sel; })) sel = ovr.nowYm;
     var card = ovr.months.filter(function (x) { return x.ym === sel; })[0];
     var calc = ovrEarn(card, S.ovrDrop[S.id]), v = ovrView(card, calc.step, true);
-    $('ovrPct').textContent = sl.value + '%'; $('ovrTop').innerHTML = ovrTopHtml(v, ovr.rank === 'ent'); $('ovrList').innerHTML = ovrListHtml(v, calc);
+    $('ovrPct').textContent = sl.value + '%'; if ($('agyCard')) { var ac = $('agyCard'); ac.outerHTML = agyCardHtml(); } $('ovrTop').innerHTML = ovrTopHtml(v, ovr.rank === 'ent'); $('ovrList').innerHTML = ovrListHtml(v, calc);
   };
 }
 function loadOvr(key) {
@@ -554,6 +577,30 @@ function ovrMoreText(card) {
   return card.gpvMore.toLocaleString('en-US') + ' PV more lifts you from ' + (card.rate > 0 ? Math.round(card.rate * 100) + '%' : 'your rate') + ' to 40%.';
 }
 // OVR-END
+// AGY-BEGIN (pure; tested by tests/agency.test.js, which extracts this block)
+/* AGENCY OVERRIDING (15 Dec 2026). Shown only when the server sent ovr.agency (Li Wei and agency heads, own page only).
+   month = one entry of ovr.agency.months: { ym, paidYm, sections:[{key,title,sub,lines:[{name,pct,base[],earn[]}],subtotal[],incomplete}], total[], incomplete }.
+   Every array is indexed by ovr.agency.drops (0,10,..50% drop-off, then 1 = completed PV only). The server did all the money maths; this only picks an index. */
+function agyIdx(drops, drop) {
+  var d = Math.min(0.5, Math.max(0, Number(drop) || 0)), best = 0, n = 0;
+  (drops || []).forEach(function (x, i) { if (x <= 0.5 + 1e-9 && (n === 0 || Math.abs(x - d) < Math.abs(drops[best] - d) - 1e-9)) { best = i; n++; } });
+  return best;
+}
+function agyDoneIdx(drops) { var k = -1; (drops || []).forEach(function (x, i) { if (x === 1) k = i; }); return k; }
+function agyView(month, drops, drop, final) {
+  var i = agyIdx(drops, drop), di = agyDoneIdx(drops), pick = function (a, k) { return a && a[k] !== undefined ? a[k] : null; };
+  var secs = (month.sections || []).map(function (sc) {
+    return { key: sc.key, title: sc.title, sub: sc.sub, incomplete: !!sc.incomplete, subtotal: pick(sc.subtotal, i),
+      lines: (sc.lines || []).map(function (l) { return { name: l.name, pct: l.pct, base: pick(l.base, i), earn: pick(l.earn, i) }; }) };
+  });
+  var total = pick(month.total, i), doneOnly = di >= 0 ? pick(month.total, di) : null;
+  // CONFIRMED only once the sales month is closed. Before that everything is Projected; the completed-PV part is shown as a floor, never as earned.
+  return { ym: month.ym, paidYm: month.paidYm, sections: secs, total: total, incomplete: !!month.incomplete, final: !!final,
+           label: final ? 'Confirmed' : 'Projected', floor: final ? null : doneOnly };
+}
+function agyMoney2(v) { if (v === null || v === undefined) return 'rate not set'; var n = Math.round(Number(v) * 100) / 100; return (n < 0 ? '-$' : '$') + Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+function agyPct(p) { return p === null || p === undefined ? 'rate not set' : (Math.round(p * 10) / 10) + '%'; }
+// AGY-END
 // GOAL-BEGIN (pure; tested by tests/goal.test.js, which extracts this block)
 function moneyNum(v) { var n = parseFloat(String(v == null ? '' : v).replace(/[^0-9.\-]/g, '')); return isFinite(n) ? n : 0; }
 function money(n) { n = Math.round(n); return (n < 0 ? '-$' : '$') + Math.abs(n).toLocaleString('en-US'); }
@@ -876,7 +923,7 @@ function renderIncome(d) {
        row('Weekly bonus already clocked', r.rsCash[i], 'sub') +
        row('Rising Star 3 weeks in a row', r.rsStreak[i], 'sub', '$100 a block') +
        row('PV submitted this month so far', r.subPay[i], 'sub', '4,000+ = Gold $300 · 6,000+ = Gold+ $300 more (Q4 2026 rule, assumed to continue)') + '</details>';
-  h += '</div>' + ovrCardHtml() + '<div class="foot">Numbers come straight from ' + esc(d.name) + "'s sheet · updated from HQ every morning · rounded to the dollar, a dash means nothing yet</div>";
+  h += '</div>' + ovrCardHtml() + agyCardHtml() + '<div class="foot">Numbers come straight from ' + esc(d.name) + "'s sheet · updated from HQ every morning · rounded to the dollar, a dash means nothing yet</div>";
   return h;
 }
 var MON3 = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
