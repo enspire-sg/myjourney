@@ -1449,7 +1449,7 @@ button.mi-t{cursor:pointer}.mi-t.z{background:none;color:var(--muted);font-weigh
   /* Build stamp. iPhone Home Screen apps can keep an old copy of this page for minutes after a
    * publish, so each open compares itself with version.txt (never cached) and reloads once if it is
    * behind. The stamp is also shown under the page so a screenshot says which build it was. */
-  const BUILD='2026-12-16.3';
+  const BUILD='2026-12-16.4';
   (function selfUpdate_(){
     try{
       fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():null;}).then(function(v){
@@ -3471,8 +3471,13 @@ function titleHtml(it){ if(guideIndex[it.id])return '<a href="#" data-guide="'+e
   $('learnerGenerateAddress').onclick=async()=>{
     const postal=$('learnerPostal').value.replace(/\D/g,''); if(!/^\d{6}$/.test(postal)){msg($('learnerAddressMsg'),'Enter a six-digit postal code first.','error');$('learnerPostal').focus();return;}
     const btn=$('learnerGenerateAddress');btn.disabled=true;btn.textContent='Finding address…';msg($('learnerAddressMsg'),'','');
-    try{const base='https:'+'/'+ '/www.onemap.gov.sg/api/common/elastic/search',url=base+'?searchVal='+encodeURIComponent(postal)+'&returnGeom=N&getAddrDetails=Y&pageNum=1',response=await fetch(url);if(!response.ok)throw new Error('Address lookup is unavailable.');const result=await response.json(),match=(result.results||[]).find(x=>String(x.POSTAL||'')===postal)||(result.results||[])[0];if(!match)throw new Error('No address was found for that postal code. Check it and try again.');$('learnerAddress').value=String(match.ADDRESS||[match.BLK_NO,match.ROAD_NAME,match.BUILDING].filter(Boolean).join(' ')).trim();msg($('learnerAddressMsg'),'Address generated.','success');}catch(err){msg($('learnerAddressMsg'),err.message||'Could not generate the address.','error');}finally{btn.disabled=false;btn.textContent='Generate address';}
+    try{const res=await run('lookupPostal',learnerPublicMode?learnerPublicToken:token,postal);
+      if(res&&res.status==='found'&&res.address){$('learnerAddress').value=String(res.address).trim();msg($('learnerAddressMsg'),'Address generated.','success');}
+      else if(res&&res.status==='none')throw new Error('No address was found for that postal code. Check it and try again.');
+      else throw new Error('Address lookup is not available right now. Please type your address below.');
+    }catch(err){msg($('learnerAddressMsg'),err.message||'Address lookup is not available right now. Please type your address below.','error');}finally{btn.disabled=false;btn.textContent='Generate address';}
   };
+
   function learnerPayloadFromForm_(){
     return {program:$('learnerProgram').value,tiktokSuitabilityConfirmed:$('learnerTikTokConfirmed').checked,name:$('learnerName').value,nric:$('learnerNric').value,dob:$('learnerDob').value,mobile:$('learnerMobile').value,email:$('learnerEmail').value,gender:$('learnerGender').value,citizenship:$('learnerCitizenship').value,race:$('learnerRace').value,postal:$('learnerPostal').value,unit:$('learnerUnit').value,noUnit:$('learnerNoUnit').checked,address:$('learnerAddress').value,education:$('learnerEducation').value,website:$('learnerWebsite').value};
   }
