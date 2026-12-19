@@ -1452,7 +1452,7 @@ button.mi-t{cursor:pointer}.mi-t.z{background:none;color:var(--muted);font-weigh
   /* Build stamp. iPhone Home Screen apps can keep an old copy of this page for minutes after a
    * publish, so each open compares itself with version.txt (never cached) and reloads once if it is
    * behind. The stamp is also shown under the page so a screenshot says which build it was. */
-  const BUILD='2026-12-18.3';
+  const BUILD='2026-12-19.1';
   (function selfUpdate_(){
     try{
       fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():null;}).then(function(v){
@@ -4970,7 +4970,7 @@ function titleHtml(it){ if(guideIndex[it.id])return '<a href="#" data-guide="'+e
     $('ipoBtn').classList.toggle('hidden',!(t&&t.ipaOverview));
     if(!(t&&t.ipaOverview)&&!$('ipaOverview').classList.contains('hidden'))showPanel('journey');
     /* Setter board: server uses the signed-in person's own scope, so it is not offered while previewing someone else. */
-    $('setterBtn').classList.toggle('hidden',!(t&&t.setterBoard)||!!viewAs);
+    $('setterBtn').classList.add('hidden');   /* header button retired 19 Dec 2026 (Li Wei): Team performance covers it; the Setter progress screen and data stay */
     if((!(t&&t.setterBoard)||viewAs)&&!$('setterBoard').classList.contains('hidden'))showPanel('journey');
   }
   function ownTabs(){
