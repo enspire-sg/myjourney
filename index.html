@@ -417,7 +417,6 @@ body.bg-modal-open{ overflow: hidden; }
     /* Current month has live-only copy. Keep those two rows in the layout while paging
        backwards, so the blue month card stays the same height instead of jumping. */
     #asOf{flex:0 0 100%;min-height:1.55em}
-    .kukup-big{font-size:44px;font-weight:900;line-height:1.1;color:var(--blue);margin-top:8px;font-variant-numeric:tabular-nums}.kukup-bar{height:14px;border-radius:8px;background:rgba(159,176,208,.22);margin:10px 0;overflow:hidden}.kukup-bar i{display:block;height:100%;width:0;background:var(--blue);border-radius:8px}.kukup-lines{white-space:pre-line;line-height:1.7;margin:6px 0 0;min-height:5.1em}.kukup-left,.kukup-now{white-space:pre-line;margin:6px 0 0;min-height:1.4em}.kukup-now{min-height:2.8em}.kukup-period{margin:2px 0 0}.kukup-team-scroll{overflow-x:auto;margin-top:8px}.kukup-table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}.kukup-table th,.kukup-table td{padding:7px 6px;text-align:left;border-bottom:1px solid rgba(159,176,208,.16);white-space:nowrap}.kukup-table th{color:var(--muted);font-size:12px;font-weight:600}.kukup-table th:last-child,.kukup-table td:last-child{text-align:right;font-weight:800}
     .rs-box{box-sizing:border-box;min-height:252px;margin-top:14px;padding:14px 16px;border:2px solid #2f9e6e;border-radius:16px;background:#143f2c;color:#d9f7e8}
     .rs-box.empty{visibility:hidden}.rs-box.idle{border-color:rgba(159,176,208,.3);background:rgba(27,40,65,.62);color:#e6ebf4}
     .rs-head{font-size:20px;font-weight:850;line-height:1.25;color:#5fe0a7}.rs-box.idle .rs-head{color:#f7f8fc}
@@ -657,11 +656,6 @@ button.mi-t{cursor:pointer}.mi-t.z{background:none;color:var(--muted);font-weigh
           </section>
     <div class="tp-fresh" id="tpFresh" role="status" aria-live="polite"></div>
     <div id="tpBody"><section class="card tp-loading">Loading team performance&hellip;</section></div>
-    <section class="card kukup-team hidden" id="kukupTeamCard" aria-label="Team Kukup progress">
-      <div class="eyebrow">Team Kukup progress</div>
-      <p class="muted small kukup-period">28 Sep - 13 Dec 2026 (not affected by Week / Month / Quarter)</p>
-      <div class="kukup-team-scroll"><table class="kukup-table"><thead><tr><th>Name</th><th>RS / 2x / 3x</th><th>Sponsored</th></tr></thead><tbody id="kukupTeamBody"></tbody></table></div>
-    </section>
     <div class="message" id="tpMsg" role="status"></div>
   </section>
 
@@ -1200,17 +1194,6 @@ button.mi-t{cursor:pointer}.mi-t.z{background:none;color:var(--muted);font-weigh
       <div class="row" style="margin-top:14px" id="nextActions"></div>
     </section>
 
-    <section class="card kukup-card hidden" id="kukupCard" aria-label="Kukup sponsorship">
-      <div class="eyebrow">Kukup sponsorship</div>
-      <p class="muted small kukup-period">28 Sep - 13 Dec 2026</p>
-      <div class="kukup-big" id="kukupPct">0%</div>
-      <p class="muted small" id="kukupSub">of your Kukup sponsored (max 100%)</p>
-      <div class="kukup-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="kukupBar"><i id="kukupFill"></i></div>
-      <p class="kukup-lines" id="kukupLines"></p>
-      <p class="muted small kukup-left" id="kukupLeft"></p>
-      <p class="muted small kukup-now" id="kukupNow"></p>
-    </section>
-
     <section class="card tinted sec5 hidden" id="pendingCard">
       <div class="eyebrow">Pending commission</div>
       <h2 style="margin-top:6px;font-size:28px;letter-spacing:-.02em"><span id="pendingAmt">$0</span></h2>
@@ -1452,7 +1435,7 @@ button.mi-t{cursor:pointer}.mi-t.z{background:none;color:var(--muted);font-weigh
   /* Build stamp. iPhone Home Screen apps can keep an old copy of this page for minutes after a
    * publish, so each open compares itself with version.txt (never cached) and reloads once if it is
    * behind. The stamp is also shown under the page so a screenshot says which build it was. */
-  const BUILD='2026-12-19.1';
+  const BUILD='2026-12-22.1';
   (function selfUpdate_(){
     try{
       fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():null;}).then(function(v){
@@ -1802,21 +1785,21 @@ button.mi-t{cursor:pointer}.mi-t.z{background:none;color:var(--muted);font-weigh
   function irMemReset_(){ try{ sbData=null; setterNames_=null; ipoPayload=null; ipoIc=''; ipaPerformanceData=null; ipaReportData=null; appealData=null; fuData=null; fuFromCache=false; weekData=null; weekError=''; weekLoading=false; weekSeq++; weekFromCache=false; weekStale=false; irFresh_('weekFresh',''); pipeData=null; pipeLive=false; pipeSeq++; pipeFetching=false; pipeOpp=null; board=null; boardCopy=false; boardBusy=false; learnerData=null; learnerKey=null; }catch(e){} }
   function irOppsCopy_(d){ return {items:(d.items||[]).map(function(o){ return {id:'',client:o.client,lead:o.lead,source:o.source,last:o.last,next:o.next,days:o.days,needs:o.needs,stale:o.stale,isNew:o.isNew,overdue:o.overdue}; }),counts:d.counts,more:d.more,today:d.today}; }
   function tpViewingMsg_(){ if(tpPayload&&tpPayload.viewingAs)msg($('tpMsg'),'Viewing as '+tpPayload.viewingAs.name+' \u2014 this is what they see.','info'); }
-  async function loadTeamPerformance_(){msg($('tpMsg'),'','');loadKukupTeam_();tpPicker_();
+  async function loadTeamPerformance_(){msg($('tpMsg'),'','');tpPicker_();
     const seq=++tpSeq,kind=tpCacheKind_(),cached=kind?tpCacheRead_(kind):null;
-    if(cached){tpPayload=cached.payload;renderTeamPerformance_();showKukupTeam_();tpViewingMsg_();tpFresh_('Saved view from '+tpClock_(cached.savedAt)+' \u00b7 refreshing\u2026');}
+    if(cached){tpPayload=cached.payload;renderTeamPerformance_();tpViewingMsg_();tpFresh_('Saved view from '+tpClock_(cached.savedAt)+' \u00b7 refreshing\u2026');}
     else{$('tpBody').innerHTML='<section class="card tp-loading">Loading team performance&hellip;</section>';tpFresh_('');}
     try{const fresh=await run('getTeamPerformance',token,(tpWeeks&&tpPersonId?'weeks':tpMode),tpAnchor,tpPersonId,viewAs?viewAs.id:'');
       if(seq!==tpSeq)return;
       const same=cached&&tpSame_(cached.payload,fresh)&&!(fresh.coaching&&!$('tpCoach')&&fresh.view==='personweeks');
       tpPayload=fresh;tpAnchor=fresh.view==='teamquarter'?fresh.quarter.key:tpPayload.period.start;
       if(kind)tpCacheWrite_(kind,fresh);
-      if(!same){renderTeamPerformance_();showKukupTeam_();}
+      if(!same){renderTeamPerformance_();}
       tpViewingMsg_();tpFresh_('Refreshed '+tpClock_(Date.now()));
     }catch(e){
       if(seq!==tpSeq)return;
       if(cached){tpFresh_('Couldn\u2019t refresh \u00b7 showing saved view from '+tpClock_(cached.savedAt),true);return;}
-      $('tpBody').innerHTML='';kukupTeamRows=[];showKukupTeam_();msg($('tpMsg'),e.message,'error');}}
+      $('tpBody').innerHTML='';msg($('tpMsg'),e.message,'error');}}
   function openTeamPerformance_(){showPanel('teamPerformance');tpMode='weektable';tpPersonId='';tpLastQ=tpNowQ_();tpAnchor=tpWkMonday_();tpRetMode='weektable';tpRetAnchor=tpAnchor;tpWeeks=false;tpReturnWeeks=false;loadTeamPerformance_();}
   $('teamPerfBtn').onclick=openTeamPerformance_;$('tpBack').onclick=()=>showPanel('journey');$('tpBackTeam').onclick=()=>{if(tpWeeks){tpPersonId='';tpAnchor=tpRetMode==='sixmonth'?'':tpRetAnchor;tpWeeks=false;tpReturnSix=false;tpReturnWeeks=false;tpMode=tpRetMode;loadTeamPerformance_();return;}if(tpReturnWeeks){tpReturnWeeks=false;tpWeeks=true;tpMode='sixmonth';tpAnchor='';loadTeamPerformance_();return;}tpPersonId='';tpAnchor='';if(tpReturnSix){tpMode='sixmonth';tpReturnSix=false;}loadTeamPerformance_();};function tpGoQ_(k){if(!k)return;tpLastQ=k;tpMode='teamquarter';tpAnchor=k;tpPersonId='';tpWeeks=false;tpReturnWeeks=false;tpReturnSix=false;loadTeamPerformance_();}$('tpPrev').onclick=()=>tpGoQ_(tpQStep_(tpLastQ||tpNowQ_(),-1));$('tpNext').onclick=()=>tpGoQ_(tpQStep_(tpLastQ||tpNowQ_(),1));$('tpQLabel').onclick=()=>tpGoQ_(tpLastQ||tpNowQ_());$('tpWkPrev').onclick=()=>tpGoWeek_(tpWkStep_(tpAnchor,-1,tpWkMonday_()));$('tpWkNext').onclick=()=>tpGoWeek_(tpWkStep_(tpAnchor,1,tpWkMonday_()));$('tpWkNow').onclick=()=>tpGoWeek_(tpWkMonday_());$('tpVwWeek').onclick=()=>tpGoWeek_(tpWkMonday_());$('tpVwQ').onclick=()=>tpGoQ_(tpLastQ||tpNowQ_());$('tpVw6').onclick=()=>$('tpSix').onclick();$('tpSix').onclick=()=>{tpMode='sixmonth';tpAnchor='';tpPersonId='';tpWeeks=false;tpReturnWeeks=false;tpReturnSix=false;loadTeamPerformance_();};document.querySelectorAll('[data-tp-mode]').forEach(b=>b.onclick=()=>{tpMode=b.dataset.tpMode;tpAnchor='';tpReturnSix=false;if(tpWeeks||tpMode==='sixmonth')tpPersonId='';tpWeeks=false;tpReturnWeeks=false;loadTeamPerformance_();});
   // ---- IPA Overview (read-only; server response is already scope-filtered)
@@ -2041,50 +2024,6 @@ button.mi-t{cursor:pointer}.mi-t.z{background:none;color:var(--muted);font-weigh
     $('monthPrev').disabled=!(monthIdx<ms.length-1);
     $('monthNext').disabled=!(monthIdx>0);
     if(tierData)renderTier_();
-  }
-  /* Kukup sponsorship (10 Nov 2026). Own card from data.kukup (computed nightly, percent only); the team table comes from
-     getKukupTeam, which resolves scope on the server. Read-only: nothing here writes. */
-  let kukupTeamKey='';
-  function renderKukup_(){
-    const k=data&&data.kukup, card=$('kukupCard');
-    if(!k){ card.classList.add('hidden'); return; }
-    const pct=Math.max(0,Math.min(100,Number(k.pct)||0)), rs=Number(k.rs)||0, dbl=Number(k.dbl)||0, tpl=Number(k.tpl)||0, left=Number(k.left)||0;
-    const wk=n=>n+' week'+(n===1?'':'s');
-    $('kukupPct').textContent=pct+'%';
-    $('kukupFill').style.width=pct+'%'; $('kukupBar').setAttribute('aria-valuenow',String(pct));
-    $('kukupLines').textContent='Rising Star (1,000 PV) x '+wk(rs)+' = '+(rs*10)+'%\nDouble (2,000 PV) x '+wk(dbl)+' = '+(dbl*25)+'%\nTriple (3,000 PV) x '+wk(tpl)+' = '+(tpl*50)+'%'
-      +((rs*10+dbl*25+tpl*50)>100?'\nCapped at 100%.':'');
-    $('kukupLeft').textContent=left>0?('Weeks left: '+left+'. Each week counts once, at its highest level.'):'The qualifying period has ended.';
-    const pv=Math.round(Number(data.numbers&&data.numbers.pvWeek)||0).toLocaleString('en-US');
-    let now='';
-    if(left>0){
-      if(k.now==='tpl') now='This week: '+pv+' PV - Triple so far (+50%).\nTop level reached.';
-      else if(k.now==='dbl') now='This week: '+pv+' PV - Double so far (+25%).\nReach 3,000 for +50%.';
-      else if(k.now==='rs') now='This week: '+pv+' PV - Rising Star so far (+10%).\nReach 2,000 for +25%.';
-      else now='This week: '+pv+' PV - no level yet.\nReach 1,000 for +10%.';
-    }
-    $('kukupNow').textContent=now;
-    card.classList.remove('hidden');
-  }
-  /* Team table lives in Team Performance (below the main table), loaded only from loadTeamPerformance_ - never from Home.
-     Not period dependent, so toggling Week/Month/Quarter reuses the cached rows (key = token + view-as). */
-  let kukupTeamRows=[];
-  function showKukupTeam_(){
-    const card=$('kukupTeamCard'); if(!card) return;
-    card.classList.toggle('hidden',!(kukupTeamRows.length&&tpPayload&&tpPayload.view==='team'));
-  }
-  async function loadKukupTeam_(){
-    const asId=viewAs?viewAs.id:'', key=(token||'').slice(-8)+'|'+asId;
-    if(kukupTeamKey===key){ showKukupTeam_(); return; }
-    kukupTeamKey=key; kukupTeamRows=[]; showKukupTeam_();
-    try{
-      const r=await run('getKukupTeam',token,asId);
-      if(kukupTeamKey!==key) return;
-      if(!r||r.view!=='team'||!(r.people||[]).length){ kukupTeamRows=[]; showKukupTeam_(); return; }
-      kukupTeamRows=r.people;
-      $('kukupTeamBody').innerHTML=r.people.map(p=>'<tr><td>'+esc(p.name)+'</td><td>'+(Number(p.rs)||0)+' / '+(Number(p.dbl)||0)+' / '+(Number(p.tpl)||0)+'</td><td>'+(Number(p.pct)||0)+'%</td></tr>').join('');
-      showKukupTeam_();
-    }catch(e){ if(kukupTeamKey===key){ kukupTeamKey=''; kukupTeamRows=[]; showKukupTeam_(); } }
   }
   /** A run crosses months, so it belongs to "now" and is hidden while paging back. */
   function renderRun(show){
@@ -4697,7 +4636,7 @@ function titleHtml(it){ if(guideIndex[it.id])return '<a href="#" data-guide="'+e
       $('nextActions').innerHTML=a; wireGateButtons_(); $('nextCard').classList.remove('hidden'); }
     else { $('nextTitle').textContent='All open steps done'; $('nextNote').textContent='Keep your monthly standards and wait for your leader to open the next stage.'; $('nextActions').innerHTML=''; }
     // numbers
-    monthIdx=0; renderNumbers(); renderKukup_();
+    monthIdx=0; renderNumbers();
     // No Income Projection sheet means no figure at all - say nothing rather than imply $0 owed.
     const pend=data.pending;
     $('pendingCard').classList.toggle('hidden',!SHOW_PENDING_COMMISSION||pend===null||pend===undefined);
