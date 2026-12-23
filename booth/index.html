@@ -383,6 +383,8 @@
     .shiftManage select { min-height:48px; }
   }
   .shiftHead { font-size:15px; color:var(--ink); margin:14px 0 2px; }
+  .bookingReason { display:block; flex:1 1 100%; order:2; margin-top:3px; color:var(--muted);
+                   font-size:12px; line-height:1.35; font-weight:600; overflow-wrap:anywhere; }
   .bookingRemark { display:block; flex:1 1 100%; margin-top:3px; color:#b86b00;
                    font-size:12px; line-height:1.35; font-weight:600; overflow-wrap:anywhere; }
   .occ { font-size:12px; padding:2px 8px; border-radius:999px; font-weight:600;
@@ -1095,7 +1097,7 @@
 
 <script>
   const API_URL = 'https://script.google.com/macros/s/AKfycbyPzSp6MnZawHioc_qWsbGfEAvxT61jYtLV-dHsbfysj_rDVhw0mL7WtvsxxNW7L71k/exec?api=1';
-  const SHELL_VERSION = '2026-12-07.1';
+  const SHELL_VERSION = '2026-12-23.1';
   const CACHE_VERSION = 'booth-booking-v1';
   const CACHE_KEY = 'booth.cache.booking.v1';
   var SSO_HANDOFF = '', EXPECTED_PERSON_ID = '', EXPECTED_CACHE_IDENTITY = '';
@@ -5242,7 +5244,11 @@
     nm.className = 'nm';
     nm.textContent = p.name;
     row.appendChild(nm);
-    if (p.remark) row.appendChild(bookingRemarkLine_(p.remark, p.remarkFromWeek));
+    if (p.reason) {
+      var rl = document.createElement('small'); rl.className = 'bookingReason'; rl.textContent = 'Reason: ' + p.reason;
+      row.appendChild(rl);
+    } else if (p.remark) row.appendChild(bookingRemarkLine_(p.remark, p.remarkFromWeek));
+    if (p.arrive) row.appendChild(bookingArriveLine_(p.arrive));
     if (p.role === 'Managing') {
       var role = document.createElement('span');
       role.className = 'tag managing';
