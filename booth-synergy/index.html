@@ -615,6 +615,16 @@
   }
   .weekGridICError { min-height:16px; color:var(--danger); font-size:12px; }
   .weekGridBoothControl { display:grid; gap:5px; margin:6px 0 8px; }
+  .weekGridPrefill { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:6px 12px; align-items:center; margin:0 0 10px; padding:10px 12px; border:1px solid var(--edge); border-radius:10px; background:var(--infobg); color:var(--infoink); min-height:56px; }
+  .weekGridPrefill.none { display:none; }
+  .weekGridPrefill.done { display:grid; background:var(--okbg); color:var(--ok); }
+  .weekGridPrefillText { font-weight:700; }
+  .weekGridConfirmBooths { min-height:44px; padding:6px 16px; }
+  .weekGridConfirmState { grid-column:1 / -1; min-height:20px; font-size:14px; font-weight:700; }
+  .weekGridSuggest { display:grid; gap:6px; margin:6px 0; }
+  .weekGridSuggest .weekGridSuggestRow { text-align:left; min-height:44px; }
+  .weekGridNewPlace { display:grid; gap:6px; }
+  .weekGridNote, .weekGridFound { font-size:14px; }
   .weekGridAddPerson { display:grid; gap:5px; margin:8px 12px; }
   .weekGridBoothControl select, .weekGridBoothControl input, .weekGridAddPerson select {
     width:100%; min-width:0; min-height:40px; padding:6px; border:1px solid var(--edge);
@@ -968,7 +978,7 @@
       <h2>Week grid</h2>
       <div class="slot"><span class="lbl">Week</span><select id="weekGridPick"></select></div>
       <div class="weekGridConfirm"><button id="weekGridShow" class="ghost" type="button" style="visibility:hidden" disabled></button><span id="weekGridWeekStatus" role="status" aria-live="polite"></span></div>
-      <p class="sub">Add a booth for the whole week, add submitted bookers, and check attendance. Tap a name to move or remove them.</p>
+      <p class="sub">Add a booth by searching the saved booths, add submitted bookers, and check attendance. Tap a name to move or remove them.</p>
       <div class="weekGridLegend" id="weekGridLegend"></div>
       <div id="weekGridDays" class="weekGridPager" aria-label="Choose day">
         <button id="weekGridPrev" class="ghost" type="button" aria-label="Previous day">◀</button>
@@ -1049,7 +1059,7 @@
 
 <script>
   const API_URL = 'https://script.google.com/macros/s/AKfycbyiA8xoLRbZkSuDycRHxJHqOEwtIsXdvoeXqZz6dMBvA1VASk30wpRmhG9jJWY3RJM1MA/exec?api=1';
-  const SHELL_VERSION = '2026-12-07.3';
+  const SHELL_VERSION = '2026-12-24.2';
   const CACHE_VERSION = 'booth-booking-v2';
   const CACHE_KEY = 'booth.cache.booking.v1';
   var SSO_HANDOFF = '', EXPECTED_PERSON_ID = '', EXPECTED_CACHE_IDENTITY = '';
@@ -4390,39 +4400,118 @@
     return wrap;
   }
 
-  /* One booth for every day of the week in a single tap (Li Wei, 19 Oct 2026). Same saveLocation path. */
+  /* Week grid booths (24 Dec 2026): the grid shows only booths set for the week. Add one by searching the saved list;
+   a new place needs its postal code, looked up through OneMap and confirmed. Identity is the postal code. */
+  function wgBoothKey_(v) { return String(v == null ? '' : v).toLowerCase().replace(/[^a-z0-9]+/g, ''); }
+  function wgPostalOk_(v) { var d = String(v == null ? '' : v).replace(/\D/g, ''); return /^\d{6}$/.test(d) ? d : ''; }
+  function wgSearchBooths_(a, typed) {
+    var key = wgBoothKey_(typed), res = { offer: [], already: null };
+    if (!key) return res;
+    (a.catalogue || []).forEach(function (c) {
+      var ck = wgBoothKey_(c.name);
+      if (ck.indexOf(key) < 0 && key.indexOf(ck) < 0) return;
+      if (c.added) { if (ck === key || !res.already) res.already = c; } else res.offer.push(c);
+    });
+    return res;
+  }
+  function weekGridPrefillBanner_(a) {
+    var box = document.createElement('div'); box.className = 'weekGridPrefill';
+    var text = document.createElement('div'); text.className = 'weekGridPrefillText';
+    var pending = !!(a.prefill && a.prefill.pending);
+    text.textContent = pending ? 'Pre-filled from ' + (a.prefill.word || 'last week') + ': ' + (a.boothCount || 0)
+      + ' booth' + ((a.boothCount || 0) === 1 ? '' : 's') + '. Remove any not running, add any new one, then Confirm.' : '';
+    box.appendChild(text);
+    var btn = document.createElement('button'); btn.type = 'button'; btn.className = 'weekGridConfirmBooths'; btn.textContent = 'Confirm week';
+    var state = document.createElement('span'); state.className = 'weekGridConfirmState'; state.setAttribute('role', 'status'); state.setAttribute('aria-live', 'polite');
+    if (!pending) { box.className += ' none'; btn.style.display = 'none'; }
+    if (a.prefill && a.prefill.confirmed && !pending) { box.className += ' done'; state.textContent = 'Saved \u2713'; text.textContent = 'Booths for this week are confirmed.'; btn.style.display = ''; btn.style.visibility = 'hidden'; }
+    btn.onclick = function () {
+      btn.disabled = true; state.textContent = 'Saving\u2026';
+      writeRun_('confirmWeekBooths', [token, a.weekStart], 'Week ' + wgLabel_(a.weekStart) + ' confirmed',
+        function (fresh) { renderWeekGrid(fresh); },
+        function (e) { btn.disabled = false; state.textContent = 'Not saved \u2717 ' + ((e && e.message) ? e.message : 'Try again.'); });
+    };
+    box.appendChild(btn); box.appendChild(state);
+    return box;
+  }
+
   function weekGridWholeWeekBooth(a) {
     var wrap = document.createElement('div'); wrap.className = 'weekGridBoothControl weekGridWhole';
     var label = document.createElement('div'); label.className = 'weekGridControlLabel';
-    label.textContent = 'Add a booth for the whole week (Mon-Sun)'; wrap.appendChild(label);
-    var select = document.createElement('select');
-    var prompt = document.createElement('option'); prompt.value = ''; prompt.textContent = '— choose saved booth —';
-    select.appendChild(prompt);
-    a.booths.forEach(function (candidate) {
-      if (!candidate.name) return;
-      var option = document.createElement('option'); option.value = candidate.name; option.textContent = candidate.label;
-      select.appendChild(option);
-    });
-    var input = document.createElement('input'); input.type = 'text'; input.placeholder = 'Or type a new booth name';
+    label.textContent = '+ Add booth: type to search saved booths'; wrap.appendChild(label);
+    var input = document.createElement('input'); input.type = 'text'; input.placeholder = 'Type a booth name'; input.autocomplete = 'off';
+    var list = document.createElement('div'); list.className = 'weekGridSuggest';
     var error = document.createElement('div'); error.className = 'weekGridICError';
-    var add = document.createElement('button'); add.className = 'ghost'; add.textContent = 'Add to every day';
-    add.onclick = function () {
-      var name = input.value.trim() || select.value;
-      if (!name) { error.textContent = 'Choose or type a booth name.'; return; }
-      var existing = null;
-      a.booths.forEach(function (candidate) { if (candidate.name === name) existing = candidate; });
-      var shifts = [];
-      if (existing && (existing.configuredShifts || []).length) shifts = existing.configuredShifts.slice();
-      else a.booths.forEach(function (b) { if (!shifts.length && (b.configuredShifts || []).length) shifts = b.configuredShifts.slice(); });
-      if (!shifts.length) shifts = ['Morning', 'Afternoon'];
-      add.disabled = true; error.textContent = '';
-      writeRun_('saveLocation', [token, name, ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'],
-          shifts, '', a.weekStart, 'weekGrid'],
-        'Added booth ' + name + ' for the whole week',
+    var ALL_DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+    var fallbackShifts = [];
+    a.booths.forEach(function (b) { if (!fallbackShifts.length && (b.configuredShifts || []).length) fallbackShifts = b.configuredShifts.slice(); });
+    if (!fallbackShifts.length) fallbackShifts = ['Morning', 'Afternoon'];
+    function saveBooth(name, days, shifts, postal, done) {
+      error.textContent = '';
+      writeRun_('saveLocation', [token, name, days, shifts, '', a.weekStart, 'weekGrid', postal || ''],
+        'Added booth ' + name,
         function (fresh) { renderAll(fresh); },
-        function (e) { add.disabled = false; error.textContent = (e && e.message) ? e.message : String(e || 'Could not save.'); });
-    };
-    wrap.appendChild(select); wrap.appendChild(input); wrap.appendChild(add); wrap.appendChild(error);
+        function (e) { if (done) done(); error.textContent = (e && e.message) ? e.message : String(e || 'Could not save.'); });
+    }
+    function offerRow(c) {
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'ghost weekGridSuggestRow';
+      b.textContent = c.name + (c.postal ? ' \u00b7 ' + c.postal : '');
+      b.onclick = function () {
+        b.disabled = true;
+        saveBooth(c.name, ALL_DAYS, (c.shifts && c.shifts.length) ? c.shifts : fallbackShifts, c.postal, function () { b.disabled = false; });
+      };
+      return b;
+    }
+    function newPlace(typed) {
+      var box = document.createElement('div'); box.className = 'weekGridNewPlace';
+      var note = document.createElement('div'); note.className = 'weekGridNote';
+      note.textContent = 'Not in the saved list. Add as a new place with its postal code:'; box.appendChild(note);
+      var pc = document.createElement('input'); pc.type = 'text'; pc.inputMode = 'numeric'; pc.maxLength = 6; pc.placeholder = '6-digit postal code';
+      var look = document.createElement('button'); look.type = 'button'; look.className = 'ghost'; look.textContent = 'Look up';
+      var found = document.createElement('div'); found.className = 'weekGridFound';
+      var ok = document.createElement('button'); ok.type = 'button'; ok.className = 'weekGridConfirmPlace'; ok.style.display = 'none';
+      var roam = document.createElement('button'); roam.type = 'button'; roam.className = 'ghost'; roam.textContent = 'No postal code (roaming / Other): add name only';
+      var pending = '';
+      look.onclick = function () {
+        var code = wgPostalOk_(pc.value); ok.style.display = 'none'; pending = '';
+        if (!code) { found.textContent = 'Enter the 6-digit postal code.'; return; }
+        var dup = null;
+        a.booths.forEach(function (b) { if (b.postal === code) dup = b; });
+        if (dup) { found.textContent = 'Already added: ' + dup.label + ' (' + code + ').'; return; }
+        var saved = null;
+        (a.catalogue || []).forEach(function (c) { if (c.postal === code) saved = c; });
+        if (saved) { list.innerHTML = ''; list.appendChild(offerRow(saved)); found.textContent = 'That postal code is already a saved booth: ' + saved.name + '. Tap it above.'; return; }
+        look.disabled = true; found.textContent = 'Looking up\u2026';
+        run('lookupBoothPostal', [token, code], function (r) {
+          look.disabled = false;
+          if (r && r.status === 'found') {
+            pending = code;
+            found.textContent = typed + ', Singapore ' + code + '  (' + String(r.address || '') + ')';
+            ok.textContent = 'Add ' + typed + ', Singapore ' + code; ok.style.display = '';
+          } else if (r && r.status === 'none') found.textContent = 'No address found for ' + code + '. Check the number.';
+          else found.textContent = 'Could not look that up right now. Try again.';
+        }, function () { look.disabled = false; found.textContent = 'Could not look that up right now. Try again.'; });
+      };
+      ok.onclick = function () { if (!pending) return; ok.disabled = true; saveBooth(typed, ALL_DAYS, fallbackShifts, pending, function () { ok.disabled = false; }); };
+      roam.onclick = function () { roam.disabled = true; saveBooth(typed, ALL_DAYS, fallbackShifts, '', function () { roam.disabled = false; }); };
+      box.appendChild(pc); box.appendChild(look); box.appendChild(found); box.appendChild(ok); box.appendChild(roam);
+      return box;
+    }
+    function refresh() {
+      list.innerHTML = ''; error.textContent = '';
+      var typed = input.value.replace(/\s+/g, ' ').trim();
+      if (!typed) return;
+      var r = wgSearchBooths_(a, typed);
+      r.offer.forEach(function (c) { list.appendChild(offerRow(c)); });
+      if (r.already) {
+        var m = document.createElement('div'); m.className = 'weekGridNote';
+        m.textContent = 'Already added: ' + r.already.name + (r.already.postal ? ' (' + r.already.postal + ')' : '');
+        list.appendChild(m);
+      }
+      if (!r.offer.length && !r.already) list.appendChild(newPlace(typed));
+    }
+    input.oninput = refresh;
+    wrap.appendChild(input); wrap.appendChild(list); wrap.appendChild(error);
     return wrap;
   }
 
@@ -4743,7 +4832,9 @@
     };
 
     var host = $('weekGrid'); host.innerHTML = '';
+    if (a.canEditIC) host.appendChild(weekGridPrefillBanner_(a));
     if (!a.booths.length) {
+      if (a.canEditIC) host.appendChild(weekGridWholeWeekBooth(a));
       var empty = document.createElement('p'); empty.className = 'sub';
       empty.textContent = 'No booths are set for this week.'; host.appendChild(empty); return;
     }
