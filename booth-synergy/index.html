@@ -71,6 +71,9 @@
   .satCard { min-height:112px; }
   .satCount { min-width:3ch; display:inline-block; font-variant-numeric:tabular-nums; font-size:24px; font-weight:750; }
   .satNames { margin:7px 0 0; padding-left:20px; font-size:14px; overflow-wrap:anywhere; }
+  .awayChip { display:inline-block; margin-left:8px; padding:0 8px; height:20px; line-height:20px; border-radius:10px; background:#e8eefc; color:#1e3a8a; font-size:12px; font-weight:600; white-space:nowrap; vertical-align:middle; }
+  .weekGridName .awayChip { display:inline-block; margin-left:6px; background:#e8eefc; color:#1e3a8a; }
+  @media (max-width:520px) { .awayChip { margin-left:0; margin-top:2px; display:table; } }
   .satNames:empty:after { content:'None'; color:var(--muted); }
   #satCountdown { min-width:12ch; font-variant-numeric:tabular-nums; }
   @media (max-width:520px) { .satGrid { grid-template-columns:1fr; } }
@@ -1059,7 +1062,7 @@
 
 <script>
   const API_URL = 'https://script.google.com/macros/s/AKfycbyiA8xoLRbZkSuDycRHxJHqOEwtIsXdvoeXqZz6dMBvA1VASk30wpRmhG9jJWY3RJM1MA/exec?api=1';
-  const SHELL_VERSION = '2026-12-24.2';
+  const SHELL_VERSION = '2026-12-26.1';
   const CACHE_VERSION = 'booth-booking-v2';
   const CACHE_KEY = 'booth.cache.booking.v1';
   var SSO_HANDOFF = '', EXPECTED_PERSON_ID = '', EXPECTED_CACHE_IDENTITY = '';
@@ -1876,13 +1879,18 @@
   }
 
   var saturdayTimer = null;
-  function saturdayNames_(id, names) {
+  function saturdayNames_(id, names, awayUntil) {
     var host = $(id); host.innerHTML = '';
-    (names || []).forEach(function (name) { var li = document.createElement('li'); li.textContent = name; host.appendChild(li); });
+    (names || []).forEach(function (name) {
+      var li = document.createElement('li'); li.textContent = name;
+      var until = awayUntil && awayUntil[name];
+      if (until) { var c = document.createElement('span'); c.className = 'awayChip'; c.textContent = 'Away until ' + until; li.appendChild(c); }
+      host.appendChild(li);
+    });
   }
   function renderSaturday(cycle) {
     $('satWeek').textContent = 'Booking week of ' + cycle.weekStart;
-    $('satBooked').textContent = cycle.booked.length; saturdayNames_('satBookedNames', cycle.booked);
+    $('satBooked').textContent = cycle.booked.length; saturdayNames_('satBookedNames', cycle.booked, cycle.awayUntil);
     $('satNotBooked').textContent = cycle.notBooked.length; saturdayNames_('satNotBookedNames', cycle.notBooked);
     $('satPenalised').textContent = cycle.penalised.length; saturdayNames_('satPenalisedNames', cycle.penalised);
     $('satUnlocked').textContent = cycle.unlocked.length;
@@ -2272,6 +2280,8 @@
         backToBackWriteRun_('setIC', [token, loc, day, placementShift || shift, role, chosenName, allocWeek],
             (waivedFirst ? 'Waived suspension and placed ' : '') + (chosenName ? role + ' ' + chosenName : 'Cleared ' + role) + ' for ' + day + ' ' + shift + ' at ' + label(loc),
             function (a) { sel.disabled = false; renderAll(a); },
+            function () { sel.disabled = false; save.disabled = false; },
+            function () { sel.disabled = false; save.disabled = false; },
             function () { sel.disabled = false; save.disabled = false; });
       }
       if (chosenName && hqSuspended_(allocationState_, chosenName)) {
@@ -2436,8 +2446,9 @@
 
   // One warning flow for every placement surface. Public methods with a source argument keep
   // that slot intact, and confirmation is always the final argument.
-  function backToBackWriteRun_(fn, args, what, after, failed, canceled) {
+  function backToBackWriteRun_(fn, args, what, after, failed, canceled, rollback) {
     var confirmAt = {addPersonToShift:8, movePerson:6, setIC:8, setShiftParticipant:6}[fn];
+    var unbookedAt = {addPersonToShift:10, setIC:11, setShiftParticipant:8}[fn];
     var suspensionAt = {addPersonToShift:9, movePerson:7, setIC:9}[fn];
     writeRun_(fn, args, what, after, function (error) {
       var text = (error && error.message) ? error.message : String(error || '');
@@ -2473,6 +2484,29 @@
         }, function () { clearBackToBackWarning_(); if (canceled) canceled(); }));
         return true;
       }
+      // Added without a booking (26 Dec 2026): the server refuses until the allocator taps "Add anyway".
+      var unbookedPrefix = 'NOT_BOOKED_WARNING: ';
+      var unbookedIndex = text.indexOf(unbookedPrefix);
+      if (unbookedIndex >= 0 && unbookedAt !== undefined) {
+        var unbookedStatus = $('writeStatus');
+        unbookedStatus.className = 'writeStatus'; unbookedStatus.textContent = ''; unbookedStatus.onclick = null;
+        var unbookedHost = $('backToBackWarning');
+        unbookedHost.innerHTML = ''; unbookedHost.style.display = 'block';
+        if (rollback) rollback();
+        unbookedHost.appendChild(actionConfirmPanel(text.slice(unbookedIndex + unbookedPrefix.length), 'Add anyway', function (_, retryFailed) {
+          var okArgs = args.slice();
+          while (okArgs.length <= unbookedAt) okArgs.push(null);
+          okArgs[unbookedAt] = true;
+          var baseWhat = what;
+          backToBackWriteRun_(fn, okArgs, function (r) {
+            var line = typeof baseWhat === 'function' ? baseWhat(r) : baseWhat;
+            var n = r && r.unbookedNotice;
+            return line + (n ? (n.sent ? ' \u00b7 ' + n.person + ' was emailed' : ' \u00b7 not emailed (' + (n.reason || 'no reason') + ')') : '');
+          }, function (result) { clearBackToBackWarning_(); if (after) after(result); },
+            function (retryError) { retryFailed(retryError); }, canceled, rollback);
+        }, function () { clearBackToBackWarning_(); if (canceled) canceled(); }));
+        return true;
+      }
       var prefix = 'BACK_TO_BACK_WARNING: ';
       var at = text.indexOf(prefix);   // Google adds "Error: " in front, so it is not at position 0
       if (at < 0) {
@@ -2491,7 +2525,7 @@
         backToBackWriteRun_(fn, confirmed, what, function (result) {
           clearBackToBackWarning_();
           if (after) after(result);
-        }, function (retryError) { retryFailed(retryError); }, canceled);
+        }, function (retryError) { retryFailed(retryError); }, canceled, rollback);
       }, function () {
         clearBackToBackWarning_();
         status.className = 'writeStatus'; status.textContent = '';
@@ -2563,7 +2597,8 @@
           function (e) {
             s.people = oldPeople; s.roles = oldRoles; addOpen[key] = true;
             addErrors[key] = e.message; renderAlloc(a);
-          });
+          }, function () { s.people = oldPeople; s.roles = oldRoles; addOpen[key] = true; renderAlloc(a); },
+          function () { s.people = oldPeople; s.roles = oldRoles; addOpen[key] = true; renderAlloc(a); });
       }
       if (hqSuspended_(a, name)) { waiveThenPlace_(a, name, role.value, function () { doAdd(true); }, function () {}); return; }
       doAdd(false);
@@ -2845,6 +2880,8 @@
                 backToBackWriteRun_('setIC', [token, g.loc, d.day, g.placementShift || g.shift, r.role, gapIC, allocWeek],
                     r.role + ' ' + gapIC + ' for ' + d.day + ' ' + g.shift + ' at ' + label(g.loc),
                     function (a) { sel.disabled = false; renderAll(a); },
+                    function () { sel.disabled = false; gsave.disabled = false; },
+                    function () { sel.disabled = false; gsave.disabled = false; },
                     function () { sel.disabled = false; gsave.disabled = false; });
               };
               box.appendChild(sel);
@@ -4323,7 +4360,8 @@
           function (e) {
             select.disabled = false; select.value = current || '';
             error.textContent = (e && e.message) ? e.message : String(e || 'Could not save.');
-          });
+          }, function () { select.disabled = false; select.value = current || ''; },
+          function () { select.disabled = false; select.value = current || ''; });
       }
       if (chosen && hqSuspended_(a, chosen)) {
         waiveThenPlace_(a, chosen, role, function () { doSet(true); }, function () { select.value = current || ''; });
@@ -4910,6 +4948,7 @@
               name.className = 'weekGridName' + (person.outcome ? ' marked' : '')
                 + (weekGridAction === personKey ? ' selected' : '');
               name.textContent = (person.outcome ? '\u2713 ' : '') + person.name;
+              if (person.awayUntil) { var awc = document.createElement('span'); awc.className = 'awayChip'; awc.textContent = 'Away until ' + person.awayUntil; name.appendChild(awc); }
               if (canUseControls) {
                 name.setAttribute('aria-expanded', weekGridAction === personKey ? 'true' : 'false');
                 name.onclick = function (event) {
@@ -5497,7 +5536,7 @@
         function (fresh) { select.disabled = false; renderAll(fresh); },
         function (e) {
           restore(); error.textContent = (e && e.message) ? e.message : String(e || 'Could not save.');
-        }, restore);
+        }, restore, restore);
     };
     line.appendChild(select); line.appendChild(error);
     return line;
@@ -5775,7 +5814,8 @@
                 function (e) {
                   addBtn.disabled = false; add.disabled = false;
                   $('err').textContent = (e && e.message) ? e.message : String(e || 'Could not save.');
-                });
+                }, function () { addBtn.disabled = false; add.disabled = false; },
+                function () { addBtn.disabled = false; add.disabled = false; });
             };
             manage.appendChild(add);
             manage.appendChild(addBtn);
@@ -6080,7 +6120,9 @@
   }
   function lateIncidentFor_(d, s, p) {
     if (p.outcome !== 'Late' && p.outcome !== 'No-show') return null;
-    if (!discData || !discData.people) return null;
+    // The attendance payload carries the incident itself (26 Dec 2026), so the box shows with the list.
+    // discData (the monthly record) refreshes it after a tick; it never removes what the list already has.
+    if (!discData || !discData.people) return p.lateIncident || null;
     var want = String(p.name || '').trim().toLowerCase(), hit = null;
     discData.people.forEach(function (q) {
       if (String(q.person || '').trim().toLowerCase() !== want) return;
@@ -6090,7 +6132,7 @@
         }
       });
     });
-    return hit;
+    return hit || p.lateIncident || null;
   }
   function lateHasOpenActions_(d, s, p) {
     if (p.outcome !== 'Late' && p.outcome !== 'No-show') return false;
