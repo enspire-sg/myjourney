@@ -777,6 +777,8 @@ function kappaOf(r, ent) {
   return sp > 0 ? sd / sp : 0;
 }
 /* o: { r, months[], ent, a (sheet drop-off), d (chosen), pv[] (PV per month index; months before cur = actual), cur (index of this month), cursub (PV already submitted this month) } */
+/* Bells commission rate by tier (CONFIG.BELLS_RATES in the sheet script). With the sheet's own SUV per PV (Settings B22) planned commission = PV x SUV per PV x rate. */
+var BELLS_RATE = { 0.6: 0.06, 0.55: 0.055, 0.45: 0.0445, 0.35: 0.0345, 0.25: 0.024 };
 function planTable(o, idx) {
   var r = o.r, f = o.a < 1 ? (1 - o.d) / (1 - o.a) : 1, k = kappaOf(r, o.ent), out = [];
   idx.forEach(function (i) {
@@ -785,7 +787,7 @@ function planTable(o, idx) {
     var t = tierOf(o.pv[i - 1] || 0, o.ent); if (qtr >= 18000) t = Math.max(t, Math.min(0.6, 0.55 + (o.ent ? 0.1 : 0)));
     var nw = 0;
     for (var q = 1; q <= 3; q++) { var j = i - q - 1; if (j >= 0) nw += Math.max(0, (o.pv[j] || 0) - (j === o.cur ? (o.cursub || 0) : 0)) * (j < o.cur ? 0 : 1) * LAGS[q - 1]; }
-    var neu = Math.round(nw * k * t * (1 - o.d)), ym = o.months[i].ym || 0, gold = goldFor(ym, o.pv[i] || 0, o.prevGold), wk = 0, pvw = o.pv[i] || 0, clocked = 0;
+    var rate = BELLS_RATE[Math.round(t * 100) / 100], neu = Math.round(nw * (o.ratio > 0 && rate ? o.ratio * rate : k * t) * (1 - o.d)), ym = o.months[i].ym || 0, gold = goldFor(ym, o.pv[i] || 0, o.prevGold), wk = 0, pvw = o.pv[i] || 0, clocked = 0;
     /* weekly Rising Star, same month as the PV. Months before this one are finished: the sheet's own bonus stands. */
     if (i > o.cur) wk = mondaysIn(ym);
     else if (i === o.cur && o.today) { wk = mondaysIn(ym, nextMonday(o.today)); pvw = Math.max(0, pvw - (o.cursub || 0)); clocked = Math.round(moneyNum(r.rsCash && r.rsCash[i]) + moneyNum(r.rsStreak && r.rsStreak[i])); }
@@ -1025,7 +1027,7 @@ function wireGoal() {
     var pvx = basePv.slice(), ed = S.edit[S.id] || {};
     if (withEdits) Object.keys(ed).forEach(function (k) { pvx[+k] = moneyNum(ed[k]); });
     var nowYm = cur >= 0 ? (d.months[cur].ym || 0) : 0;
-    return { r: r, months: d.months, ent: d.ent, a: g.a, d: dd, pv: pvx, base: basePv, cur: cur, cursub: cursub, today: new Date(), run: { on: d.plan.run === true, weeks: d.plan.runWeeks || 0, next: d.plan.runNext || null, today: new Date() }, ovrBy: ovrByPay(S.ovr[S.id], g.a) };
+    return { r: r, months: d.months, ent: d.ent, a: g.a, d: dd, pv: pvx, base: basePv, cur: cur, cursub: cursub, ratio: d.plan.ratio || 0, today: new Date(), run: { on: d.plan.run === true, weeks: d.plan.runWeeks || 0, next: d.plan.runNext || null, today: new Date() }, ovrBy: ovrByPay(S.ovr[S.id], g.a) };
   };
   var weeks = function (v) { return Math.max(50, Math.round(v / 4.33 / 50) * 50); };
   var cache = null;
