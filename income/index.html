@@ -747,6 +747,20 @@ function nextMonday(today) {
   var y = today.y != null ? today.y : today.getFullYear(), m = today.m != null ? today.m : today.getMonth() + 1, d = today.d != null ? today.d : today.getDate();
   var t = new Date(Date.UTC(y, m - 1, d)); return new Date(t.getTime() + (7 - ((t.getUTCDay() + 6) % 7)) * 86400000);
 }
+/* "Assume Rising Star every week" tick (sheet Settings B11): the sheet assumes EVERY week qualifies. Streak blocks = INT((run + weeks counted)/3),
+   carried across months; weeks counted from the later of the sheet's "counts weeks from" Monday and this week's Monday up to the month's
+   last day: MAX(0, INT((last day - monday)/7)). A block pays $100 in the month it completes: MAX(0, blocks(month) - blocks(previous month)).
+   run = { on, weeks (Settings B17), next (Date or ms or null), today (Date) }. Returns null when the tick is off (nothing changes then). */
+function runStreak(run, months, i) {
+  if (!run || !run.on || !run.today || !months[i] || !months[i].ym) return null;
+  var DAY = 86400000, t = run.today, tt = Date.UTC(t.getFullYear(), t.getMonth(), t.getDate());
+  var mon = tt - ((new Date(tt).getUTCDay() + 6) % 7) * DAY, nx = run.next == null ? 0 : (run.next instanceof Date ? Date.UTC(run.next.getUTCFullYear(), run.next.getUTCMonth(), run.next.getUTCDate()) : +run.next);
+  if (nx > mon) mon = nx;
+  var base = Math.max(0, Math.round(run.weeks || 0));
+  var blocks = function (ym) { var y = Math.floor(ym / 100), m = ym % 100, eom = Date.UTC(y, m, 0); return Math.floor((base + Math.max(0, Math.floor((eom - mon) / (7 * DAY)))) / STREAK_N); };
+  var prev = i > 0 && months[i - 1] && months[i - 1].ym ? blocks(months[i - 1].ym) : Math.floor(base / STREAK_N);
+  return Math.max(0, blocks(months[i].ym) - prev) * STREAK_CASH;
+}
 /* Weekly Rising Star money from `pv` spread over `weeks` payout Mondays. Safe side: rounds down, streak not carried between months. */
 function rsFor(pv, weeks) {
   if (!(weeks > 0) || !(pv > 0)) return { cash: 0, streak: 0, total: 0, dbl: 0, rs: 0 };
@@ -776,6 +790,8 @@ function planTable(o, idx) {
     if (i > o.cur) wk = mondaysIn(ym);
     else if (i === o.cur && o.today) { wk = mondaysIn(ym, nextMonday(o.today)); pvw = Math.max(0, pvw - (o.cursub || 0)); clocked = Math.round(moneyNum(r.rsCash && r.rsCash[i]) + moneyNum(r.rsStreak && r.rsStreak[i])); }
     var rsb = o.noRs ? 0 : rsFor(pvw, wk).total + clocked, bon = gold + rsb;
+    var rsRun = (o.noRs || i < o.cur) ? null : runStreak(o.run, o.months, i);
+    if (rsRun != null) { var rsx = rsFor(pvw, wk), clStreak = (i === o.cur && o.today) ? Math.round(moneyNum(r.rsStreak && r.rsStreak[i])) : 0; rsb = rsx.cash + (clocked - clStreak) + Math.max(clStreak, rsRun); bon = gold + rsb; }
     var rsDbl = i < o.cur ? Math.round(moneyNum(r.rsCash && r.rsCash[i])) : (o.noRs ? 0 : rsFor(pvw, wk).cash + Math.round(moneyNum(r.rsCash && r.rsCash[i])));
     if (i <= o.cur) bon = Math.max(bon, Math.round(moneyNum(r.bonus[i])));
     var ovrAmt = o.ovrBy ? Math.round(o.ovrBy[ym] || 0) : 0;
@@ -1009,7 +1025,7 @@ function wireGoal() {
     var pvx = basePv.slice(), ed = S.edit[S.id] || {};
     if (withEdits) Object.keys(ed).forEach(function (k) { pvx[+k] = moneyNum(ed[k]); });
     var nowYm = cur >= 0 ? (d.months[cur].ym || 0) : 0;
-    return { r: r, months: d.months, ent: d.ent, a: g.a, d: dd, pv: pvx, base: basePv, cur: cur, cursub: cursub, today: new Date(), ovrBy: ovrByPay(S.ovr[S.id], g.a) };
+    return { r: r, months: d.months, ent: d.ent, a: g.a, d: dd, pv: pvx, base: basePv, cur: cur, cursub: cursub, today: new Date(), run: { on: d.plan.run === true, weeks: d.plan.runWeeks || 0, next: d.plan.runNext || null, today: new Date() }, ovrBy: ovrByPay(S.ovr[S.id], g.a) };
   };
   var weeks = function (v) { return Math.max(50, Math.round(v / 4.33 / 50) * 50); };
   var cache = null;
