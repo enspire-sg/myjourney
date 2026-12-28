@@ -1104,7 +1104,7 @@ function wireGoal() {
     var isLate = function (k) { return planned && !(planned.elig.indexOf(k) >= 0 || planned.best.extra.indexOf(k) >= 0) && k > gm - 2; };
     var saveKs = cols.filter(function (c) { return canEdit(c.i) && !isLate(c.i) && Math.round(moneyNum(pv[c.i])) !== Math.round(savedPv(c.i)); }).map(function (c) { return c.i; });
     var useSaved = saveKs.length ? '<button type="button" class="linkbtn" id="useSaved">Use my saved plan instead</button>' : '';
-    var btn = saveKs.length && amt >= 0 ? '<button type="button" class="usebtn" id="usePlan">' + 'Save this PV plan' + '<small>saves ' + saveKs.map(function (k) { return monShort(d.months[k]) + ' ' + moneyNum(pv[k]).toLocaleString('en-US'); }).join(' · ') + ' to your PV plan</small></button><div class="usemsg" id="useMsg"></div>' : '<div class="usemsg" id="useMsg"></div>';
+    var btn = saveKs.length && amt >= 0 ? '<button type="button" class="usebtn" id="usePlan">' + 'Save this PV plan' + '<small>saves ' + saveKs.map(function (k) { return monShort(d.months[k]) + ' ' + moneyNum(pv[k]).toLocaleString('en-US'); }).join(' · ') + ' to your PV plan</small></button><div class="gl" style="text-align:center;margin-top:8px">Your saved plan sets your pace line and tier. It does not add to My income.</div><div class="usemsg" id="useMsg"></div>' : '<div class="usemsg" id="useMsg"></div>';
     $('goal_out').innerHTML = '<div class="gans ' + (amt > 0 && yours.bank < amt ? 'no' : (amt > 0 ? 'yes' : '')) + '">' + esc(head) + '<small>' + esc(sub) + '</small></div>' + (savedNote ? '<div class="savednote">' + esc(savedNote) + '</div>' : '') + btn + useSaved +
       '<div class="gl">' + esc('Estimate only.') + '</div>';
     var ub = $('usePlan'), us = $('useSaved');
