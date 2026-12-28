@@ -325,6 +325,7 @@ function boot() {
     S.autoKey = own.key;
     if (S.shown && S.shown.key !== own.key) discardCache();
     sel.value = own.key;
+    if (r.first && r.first.key === own.key) { loadDone(own.key, r.first); return; }   // sheet came with the sign-in: no second call
     load(own.key);
   }).catch(function (e) {
     busy(false);
@@ -336,6 +337,11 @@ function boot() {
   });
 }
 function showPick() { if (S.shown) discardCache(); $('main').innerHTML = '<div class="empty">Choose a person above to see their income.</div>'; $('months').innerHTML = ''; }
+function loadDone(key, d) {
+  S.id = key; var auto = key === S.autoKey, shown = S.shown && auto;
+  busy(false); S.data = d; S.shown = null; if (S.people.length === 1) $('who').textContent = d.name; render();
+  setFresh(auto && shown ? 'fresh' : ''); cacheNow(); loadOvr(key);
+}
 function load(key) {
   S.id = key; busy(true);
   var auto = key === S.autoKey, shown = S.shown && auto;
